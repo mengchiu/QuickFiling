@@ -13,7 +13,7 @@ You know where your files belong. QuickFiling saves you from repeatedly opening 
 ## Getting started
 
 - **Windows 10/11 (x64)** with .NET Framework. No separate Python, Visual Studio, app installer, or account is required to run the portable executable.
-- Download the EXE from the [Releases page](https://github.com/mengchiu/QuickFiling/releases) once the first release is published. During private review, the current build is included in the repository.
+- Download QuickFiling.exe from the [latest release](https://github.com/mengchiu/QuickFiling/releases/latest).
 - Try it on a small folder of sample files before using it with valuable documents.
 - Double-click QuickFiling.exe. On first launch it reads your Windows Desktop folder. Click the underlined folder name in the header to change the source. It remembers your last source.
 
@@ -60,4 +60,4 @@ For local verification, create a **new, empty** test folder, then run `QuickFili
 
 ## Status
 
-QuickFiling is a free-of-charge, independent desktop utility; the initial public release is pending. Project-owned software and documentation are licensed under the [MIT License](LICENSE), including commercial reuse as permitted by the license. Third-party names and associated file-type icons in demonstration screenshots belong to their respective owners. No affiliation with other software or legal-service providers is implied. No support SLA is promised.
+QuickFiling is a free-of-charge, independent desktop utility, released at no charge. Project-owned software and documentation are licensed under the [MIT License](LICENSE), including commercial reuse as permitted by the license. Third-party names and associated file-type icons in demonstration screenshots belong to their respective owners. No affiliation with other software or legal-service providers is implied. No support SLA is promised.

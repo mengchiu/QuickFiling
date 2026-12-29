@@ -13,7 +13,7 @@
 ## 開始使用
 
 - Windows 10/11（x64），需有 .NET Framework。直接執行 EXE，不需安裝 Python、Visual Studio、額外安裝程式或登入帳號。
-- 正式發布後可從 [Releases](https://github.com/mengchiu/QuickFiling/releases) 下載 EXE；目前私有試用版已在 repo 內。
+- 從 [最新版本](https://github.com/mengchiu/QuickFiling/releases/latest) 下載 QuickFiling.exe。
 - 首次使用先找一個放有測試檔案的資料夾練習，不要直接拿重要資料測。
 - 雙擊 QuickFiling.exe。起始來源是你現在的 Windows 桌面；點選大標下有底線的資料夾名稱即可更換，下次啟動會記住上次選擇。
 
@@ -60,4 +60,4 @@
 
 ## 目前狀態
 
-QuickFiling 是免費、獨立的桌面小工具，首版正式發布待確認。專案自有程式與文件採 [MIT 授權](LICENSE)，包含依授權條件進行商業再利用。示範畫面中的第三方名稱及系統關聯檔案圖示權利歸各權利人；本工具與其他軟體或法律服務提供者無關。未承諾服務水準或固定維護週期。
+QuickFiling 是免費、獨立的桌面小工具，免費提供下載。專案自有程式與文件採 [MIT 授權](LICENSE)，包含依授權條件進行商業再利用。示範畫面中的第三方名稱及系統關聯檔案圖示權利歸各權利人；本工具與其他軟體或法律服務提供者無關。未承諾服務水準或固定維護週期。
