@@ -475,9 +475,11 @@ namespace QuickFiling {
     sealed class SortForm : Form {
         string desktop; readonly string defaultDesktop, sourceSetting; readonly Destinations destinations;
         readonly ListView files=new ListView(); readonly FlowLayoutPanel targetButtons=new FlowLayoutPanel();
-        readonly Label selectedName=new Label(),selectedInfo=new Label(),counter=new Label(),status=new Label(),empty=new Label(), title=new Label(),sourceLabel=new Label();
+        readonly Label selectedName=new Label(),selectedInfo=new Label(),counter=new Label(),status=new Label(),empty=new Label(), title=new Label();
+        readonly LinkLabel sourceFolderLink=new LinkLabel();
+        string testSourceChoice; readonly TableLayoutPanel infoPanel=new TableLayoutPanel();
         readonly PictureBox typeIcon=new PictureBox(); string iconKey;
-        readonly Button open,delete,skip,undo,browse,manage,refresh,changeSource,resetSource;
+        readonly Button open,delete,skip,undo,browse,manage,refresh;
         readonly ToolTip tips=new ToolTip();
         readonly Color ink=Color.FromArgb(43,43,47),yellow=Color.FromArgb(255,220,102),paper=Color.FromArgb(250,248,241);
         readonly List<MoveRecord> last=new List<MoveRecord>(); bool moving, testMode;
@@ -486,28 +488,24 @@ namespace QuickFiling {
             Text="QuickFiling";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);Font=new Font("Microsoft JhengHei",10F);
             BackColor=paper;ForeColor=ink;StartPosition=FormStartPosition.CenterScreen;Size=new Size(1000,670);
             MinimumSize=new Size(890,510);AutoScaleMode=AutoScaleMode.Dpi;
-            var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(16),ColumnCount=1,RowCount=3,BackColor=paper};
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute,86));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,44));
+            var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(16,8,16,4),ColumnCount=1,RowCount=3,BackColor=paper};
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute,42));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,24));
             Controls.Add(root);
-            var header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,Margin=new Padding(0)};
-            header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,65));header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,35));
-            header.RowStyles.Add(new RowStyle(SizeType.Absolute,40));header.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-            title.Dock=DockStyle.Fill;title.Font=new Font("Microsoft JhengHei",18,FontStyle.Bold);title.TextAlign=ContentAlignment.MiddleLeft;title.AutoEllipsis=true;
-            counter.Dock=DockStyle.Fill;counter.TextAlign=ContentAlignment.MiddleRight;counter.Font=new Font(Font,FontStyle.Bold);
-            header.Controls.Add(title,0,0);header.Controls.Add(counter,1,0);
-            sourceLabel.Dock=DockStyle.Fill;sourceLabel.TextAlign=ContentAlignment.MiddleLeft;sourceLabel.AutoEllipsis=true;
-            header.Controls.Add(sourceLabel,0,1);
-            var sourceBar=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false,FlowDirection=FlowDirection.RightToLeft,Margin=new Padding(0)};
-            resetSource=Btn(L.T("s045"),95,false); resetSource.Click+=delegate{ChangeSource(defaultDesktop);};sourceBar.Controls.Add(resetSource);
-            changeSource=Btn(L.T("s046"),125,false);changeSource.Click+=delegate{using(var d=new PathDialog(false,true,desktop)){if(d.ShowDialog(this)==DialogResult.OK)ChangeSource(d.SelectedPath);}};sourceBar.Controls.Add(changeSource);
-            header.Controls.Add(sourceBar,1,1);root.Controls.Add(header,0,0);UpdateSourceHeader();
+            var header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=3,RowCount=1,Margin=new Padding(0,0,0,4)};
+            title.Dock=DockStyle.Fill;title.Margin=new Padding(0);title.Font=new Font("Microsoft JhengHei",18,FontStyle.Bold);title.TextAlign=ContentAlignment.MiddleLeft;title.Text="QuickFiling";
+            sourceFolderLink.Dock=DockStyle.Fill;sourceFolderLink.Margin=new Padding(0);sourceFolderLink.Font=new Font("Microsoft JhengHei",18,FontStyle.Regular);
+            sourceFolderLink.TextAlign=ContentAlignment.MiddleLeft;sourceFolderLink.AutoEllipsis=true;sourceFolderLink.LinkColor=Color.FromArgb(7,91,188);sourceFolderLink.ActiveLinkColor=Color.FromArgb(6,66,145);sourceFolderLink.VisitedLinkColor=sourceFolderLink.LinkColor;
+            sourceFolderLink.LinkBehavior=LinkBehavior.AlwaysUnderline;sourceFolderLink.TabStop=true;sourceFolderLink.AccessibleName=L.T("s062");sourceFolderLink.LinkClicked+=SourceLinkClicked;
+            counter.Dock=DockStyle.Fill;counter.Margin=new Padding(0);counter.TextAlign=ContentAlignment.MiddleRight;counter.Font=new Font(Font,FontStyle.Regular);counter.AutoEllipsis=true;
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,TextRenderer.MeasureText(title.Text,title.Font).Width+18));
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,Math.Max(180,TextRenderer.MeasureText(L.T("s047")+"：00000/00000",counter.Font).Width+18)));
+            header.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            header.Controls.Add(title,0,0);header.Controls.Add(sourceFolderLink,1,0);header.Controls.Add(counter,2,0);
+            root.Controls.Add(header,0,0);UpdateSourceHeader();
             var main=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=new Padding(0)};
             main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,44));main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,56));
-            var left=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=new Padding(0,0,12,0)};
-            left.RowStyles.Add(new RowStyle(SizeType.Absolute,32));left.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-            var listTitle=new Label{Text=L.T("s047"),Dock=DockStyle.Fill,Font=new Font(Font,FontStyle.Bold),TextAlign=ContentAlignment.MiddleLeft};
-            left.Controls.Add(listTitle,0,0);
-            files.Dock=DockStyle.Fill;files.View=View.Details;files.FullRowSelect=true;files.HideSelection=false;files.MultiSelect=true;files.GridLines=false;
+            files.Dock=DockStyle.Fill;files.Margin=new Padding(0,0,12,0);files.View=View.Details;files.FullRowSelect=true;files.HideSelection=false;files.MultiSelect=true;files.GridLines=false;
             files.Columns.Add(L.T("s048"),260);files.Columns.Add(L.T("s049"),86);
             files.OwnerDraw=true;
             files.DrawColumnHeader+=delegate(object sender,DrawListViewColumnHeaderEventArgs e){e.DrawDefault=true;};
@@ -521,12 +519,12 @@ namespace QuickFiling {
             files.Resize+=delegate{if(files.Columns.Count==2)files.Columns[0].Width=Math.Max(100,files.ClientSize.Width-files.Columns[1].Width-SystemInformation.VerticalScrollBarWidth-2);};
 files.SelectedIndexChanged+=delegate{UpdateSelected();};
             files.DoubleClick+=delegate{OpenSelected();};
-            left.Controls.Add(files,0,1);main.Controls.Add(left,0,0);
+            main.Controls.Add(files,0,0);
             var right=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=5,Margin=new Padding(0)};
             right.RowStyles.Add(new RowStyle(SizeType.Absolute,42));right.RowStyles.Add(new RowStyle(SizeType.Absolute,36));right.RowStyles.Add(new RowStyle(SizeType.Absolute,49));right.RowStyles.Add(new RowStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.Absolute,53));
             selectedName.Dock=DockStyle.Fill;selectedName.TextAlign=ContentAlignment.MiddleLeft;selectedName.Font=new Font("Microsoft JhengHei",13,FontStyle.Bold);selectedName.BackColor=Color.White;selectedName.Padding=new Padding(2,0,8,0);selectedName.AutoEllipsis=true;
             selectedInfo.Dock=DockStyle.Fill;selectedInfo.Padding=new Padding(50,0,8,0);selectedInfo.TextAlign=ContentAlignment.MiddleLeft;selectedInfo.AutoEllipsis=true;selectedInfo.BackColor=Color.White;
-            var namePanel=new TableLayoutPanel{Dock=DockStyle.Fill,BackColor=Color.White,Margin=new Padding(0),ColumnCount=2,RowCount=1};
+            var namePanel=infoPanel;namePanel.Dock=DockStyle.Fill;namePanel.BackColor=Color.White;namePanel.Margin=new Padding(0);namePanel.ColumnCount=2;namePanel.RowCount=1;
             namePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,50));namePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             typeIcon.Dock=DockStyle.Fill;typeIcon.Margin=new Padding(4,0,4,0);typeIcon.SizeMode=PictureBoxSizeMode.CenterImage;
             namePanel.Controls.Add(typeIcon,0,0);namePanel.Controls.Add(selectedName,1,0);
@@ -545,7 +543,7 @@ files.SelectedIndexChanged+=delegate{UpdateSelected();};
             manage=Btn(L.T("s057"),108,false);manage.Click+=delegate{Manage();};tools.Controls.Add(manage);
             refresh=Btn(L.T("s058"),108,false);refresh.Click+=delegate{if(LoadFiles(SelectedPath))SetStatus(L.T("s059"));};tools.Controls.Add(refresh);
             right.Controls.Add(tools,0,4);main.Controls.Add(right,1,0);root.Controls.Add(main,0,1);
-            status.Dock=DockStyle.Fill;status.TextAlign=ContentAlignment.MiddleLeft;status.AutoEllipsis=true;status.Text=L.T("s060");
+            status.Dock=DockStyle.Fill;status.Margin=new Padding(0,2,0,0);status.TextAlign=ContentAlignment.MiddleLeft;status.AutoEllipsis=true;status.Text=L.T("s060");
             root.Controls.Add(status,0,2);
             LoadFiles(null);RenderDestinations();UpdateSelected();
             FormClosing+=delegate{string warning=FinalizeBatch();if(warning!=null&&!testMode)MessageBox.Show(this,warning,L.T("s061"));};
@@ -558,8 +556,14 @@ files.SelectedIndexChanged+=delegate{UpdateSelected();};
         string[] SelectedPaths {get{return files.SelectedItems.Cast<ListViewItem>().Select(x=>(string)x.Tag).ToArray();}}
         void UpdateSourceHeader(){
             string name=Path.GetFileName(desktop.TrimEnd('\\','/')); if(String.IsNullOrEmpty(name))name=desktop;
-            title.Text="QuickFiling  ｜  "+(Moves.SamePath(defaultDesktop,desktop)?L.T("s045"):name);
-            sourceLabel.Text=L.T("s062")+desktop; tips.SetToolTip(sourceLabel,desktop);tips.SetToolTip(title,desktop);
+            sourceFolderLink.Text=Moves.SamePath(defaultDesktop,desktop)?L.T("s045"):name;
+            sourceFolderLink.LinkArea=new LinkArea(0,sourceFolderLink.Text.Length);
+            tips.SetToolTip(sourceFolderLink,desktop+"\n"+L.T("s062"));
+        }
+        void SourceLinkClicked(object sender,LinkLabelLinkClickedEventArgs e){
+            if(moving)return;
+            if(testMode){if(testSourceChoice!=null)ChangeSource(testSourceChoice);return;}
+            using(var d=new PathDialog(false,true,desktop)){if(d.ShowDialog(this)==DialogResult.OK)ChangeSource(d.SelectedPath);}
         }
         void ChangeSource(string path){
             if(moving)return;
@@ -595,14 +599,14 @@ files.SelectedIndexChanged+=delegate{UpdateSelected();};
         void SelectIndex(int i){if(files.Items.Count==0)return;foreach(ListViewItem x in files.SelectedItems.Cast<ListViewItem>().ToArray())x.Selected=false;var next=files.Items[Math.Max(0,Math.Min(i,files.Items.Count-1))];next.Selected=true;next.Focused=true;next.EnsureVisible();}
         void UpdateSelected() {
             string[] paths=SelectedPaths;bool has=paths.Length>0;string p=has?paths[0]:null;
-            files.Invalidate();counter.Text=(paths.Length==1?(files.SelectedIndices[0]+1)+" / "+files.Items.Count+"  ｜  ":"")+String.Format(L.T("s066"),files.Items.Count,paths.Length);
+            files.Invalidate();int position=has?(files.FocusedItem!=null&&files.FocusedItem.Selected?files.FocusedItem.Index+1:files.SelectedIndices[0]+1):0;counter.Text=L.T("s047")+"："+position+"/"+files.Items.Count;tips.SetToolTip(counter,counter.Text);
             if(paths.Length==1){try{var i=new FileInfo(p);selectedName.Text=i.Name;tips.SetToolTip(selectedName,p);selectedInfo.Text=(String.IsNullOrEmpty(i.Extension)?L.T("s067"):i.Extension)+"  ｜  "+SizeText(i.Length)+"  ｜  "+L.T("s068")+i.LastWriteTime.ToString("yyyy/MM/dd HH:mm");}catch{selectedName.Text=Path.GetFileName(p);selectedInfo.Text=L.T("s069");}}
             else if(has){selectedName.Text=String.Format(L.T("s070"),paths.Length);long total=0;foreach(var x in paths)try{total+=new FileInfo(x).Length;}catch{}selectedInfo.Text=L.T("s071")+SizeText(total);tips.SetToolTip(selectedName,String.Join("\n",paths));}
             else{selectedName.Text=L.T("s072");selectedInfo.Text=L.T("s073");tips.SetToolTip(selectedName,"");}
             SetFileIcon(p,paths.Length);
             if(open!=null){open.Enabled=has&&!moving;delete.Enabled=has&&!moving;skip.Enabled=has&&!moving;undo.Enabled=last.Count>0&&!moving;}
             if(browse!=null)browse.Enabled=!moving; if(manage!=null)manage.Enabled=destinations.Paths.Count>0&&!moving;
-            if(changeSource!=null)changeSource.Enabled=!moving;if(resetSource!=null)resetSource.Enabled=!moving;
+            sourceFolderLink.Enabled=!moving;
             foreach(Control b in targetButtons.Controls)if(b is Button)b.Enabled=has&&!moving;
         }
         void RenderDestinations() {
@@ -705,7 +709,10 @@ files.SelectedIndexChanged+=delegate{UpdateSelected();};
             return base.ProcessCmdKey(ref msg,keyData);
         }
         protected override bool ShowWithoutActivation { get { return testMode; } }
-        public void TestChangeSource(string folder){ChangeSource(folder);}
+        public void TestChangeSource(string folder){testSourceChoice=folder;SourceLinkClicked(sourceFolderLink,null);testSourceChoice=null;}
+        public string TestSourceTooltip{get{return tips.GetToolTip(sourceFolderLink);}}
+        public string TestCounter{get{return counter.Text;}}
+        public bool TestHeaderLayout{get{return title.Text=="QuickFiling"&&sourceFolderLink.LinkArea.Length==sourceFolderLink.Text.Length&&files.Parent.PointToScreen(files.Location).Y==infoPanel.Parent.PointToScreen(infoPanel.Location).Y;}} public string TestLayoutInfo{get{return title.Text+";"+sourceFolderLink.Text+";"+sourceFolderLink.LinkArea.Length+";"+files.PointToScreen(Point.Empty).Y+";"+infoPanel.PointToScreen(Point.Empty).Y+";"+counter.Text+";"+TestSourceTooltip;}}
         public string TestSource {get{return desktop;}}
         public void TestSelectAll(){var k=Keys.Control|Keys.A;var m=Message.Create(Handle,0x100,(IntPtr)(int)Keys.A,IntPtr.Zero);ProcessCmdKey(ref m,k);}
         public void TestSelectIndices(params int[] indices){foreach(ListViewItem row in files.Items)row.Selected=false;foreach(int i in indices)files.Items[i].Selected=true;}
@@ -768,7 +775,7 @@ string fakeLocal=Path.Combine(root,"fake-local");
                 Assert(PathDialog.TryPath(d1,out chosen),"Path selection validated");
                 using(var f=new SortForm(desk,cfg,true)){
                     f.ShowInTaskbar=false;f.Location=new Point(-20000,-20000);f.Opacity=0;f.Show();Application.DoEvents();
-                    Assert(f.TestCount==3&&Moves.SamePath(f.TestSelected,a)&&f.TestDestCount==0,"Initial list");
+                    Assert(f.TestCount==3&&Moves.SamePath(f.TestSelected,a)&&f.TestDestCount==0,"Initial list");Assert(f.TestHeaderLayout&&f.TestCounter.EndsWith("1/3")&&f.TestSourceTooltip.Contains(desk)&&f.TestSourceTooltip.Contains(L.T("s062")),"Compact header, counter, link and alignment: "+f.TestLayoutInfo);
                     f.TestBrowse(chosen);Assert(f.TestCount==2&&Moves.SamePath(f.TestSelected,b)&&f.TestDestCount==1&&File.Exists(Path.Combine(d1,Path.GetFileName(a)))&&!File.Exists(a),"Browse adds and moves, next");
                     Assert(new Destinations(cfg).Paths.Count==1,"Persistence");
                     f.TestBrowse(d1);Assert(f.TestCount==1&&Moves.SamePath(f.TestSelected,c)&&f.TestDestCount==1,"Existing destination not duplicated");
@@ -781,7 +788,7 @@ string fakeLocal=Path.Combine(root,"fake-local");
                 string b1=Path.Combine(source2,"1.docx"),b2=Path.Combine(source2,"2.xlsx");File.WriteAllText(b1,"one");File.WriteAllText(b2,"two");
                 using(var batch=new SortForm(desk,cfg,true)){
                     batch.ShowInTaskbar=false;batch.Location=new Point(-20000,-20000);batch.Opacity=0;batch.Show();Application.DoEvents();
-                    batch.TestChangeSource(source2);Assert(Moves.SamePath(batch.TestSource,source2)&&batch.TestCount==2,"Source change");
+                    batch.TestChangeSource(source2);Assert(Moves.SamePath(batch.TestSource,source2)&&batch.TestCount==2&&batch.TestSourceTooltip.Contains(source2)&&batch.TestHeaderLayout,"Source link change");
                     batch.TestSelectAll();Assert(batch.TestSelectedCount==2&&batch.TestIconVisible,"Ctrl+A multi selection and icon");
                     batch.TestDelete();Assert(batch.TestCount==2&&File.Exists(b1)&&File.Exists(b2),"Multi Delete cancellation");
                     batch.TestOpen();Assert(batch.TestOpenedCount==2,"Open dispatch all selected");
