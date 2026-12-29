@@ -475,6 +475,7 @@ namespace QuickFiling {
     sealed class SortForm : Form {
         string desktop; readonly string defaultDesktop, sourceSetting; readonly Destinations destinations;
         readonly ListView files=new ListView(); readonly FlowLayoutPanel targetButtons=new FlowLayoutPanel();
+        readonly SplitContainer split=new SplitContainer();readonly TableLayoutPanel rightPanel=new TableLayoutPanel();readonly FlowLayoutPanel actionBar=new FlowLayoutPanel(),toolBar=new FlowLayoutPanel();bool fitting;
         readonly Label selectedName=new Label(),selectedInfo=new Label(),counter=new Label(),status=new Label(),empty=new Label(), title=new Label();
         readonly LinkLabel sourceFolderLink=new LinkLabel();
         string testSourceChoice; readonly TableLayoutPanel infoPanel=new TableLayoutPanel();
@@ -489,7 +490,7 @@ namespace QuickFiling {
             BackColor=paper;ForeColor=ink;StartPosition=FormStartPosition.CenterScreen;Size=new Size(1000,670);
             MinimumSize=new Size(890,510);AutoScaleMode=AutoScaleMode.Dpi;
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(16,8,16,4),ColumnCount=1,RowCount=3,BackColor=paper};
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute,42));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,24));
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,42));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,24));
             Controls.Add(root);
             var header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=3,RowCount=1,Margin=new Padding(0,0,0,4)};
             title.Dock=DockStyle.Fill;title.Margin=new Padding(0);title.Font=new Font("Microsoft JhengHei",18,FontStyle.Bold);title.TextAlign=ContentAlignment.MiddleLeft;title.Text="QuickFiling";
@@ -499,13 +500,14 @@ namespace QuickFiling {
             counter.Dock=DockStyle.Fill;counter.Margin=new Padding(0);counter.TextAlign=ContentAlignment.MiddleRight;counter.Font=new Font(Font,FontStyle.Regular);counter.AutoEllipsis=true;
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,TextRenderer.MeasureText(title.Text,title.Font).Width+18));
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-            header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,Math.Max(180,TextRenderer.MeasureText(L.T("s047")+"：00000/00000",counter.Font).Width+18)));
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,Math.Max(180,TextRenderer.MeasureText(String.Format(L.T("s066"),99999),counter.Font).Width+18)));
             header.RowStyles.Add(new RowStyle(SizeType.Percent,100));
             header.Controls.Add(title,0,0);header.Controls.Add(sourceFolderLink,1,0);header.Controls.Add(counter,2,0);
             root.Controls.Add(header,0,0);UpdateSourceHeader();
-            var main=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=new Padding(0)};
-            main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,44));main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,56));
-            files.Dock=DockStyle.Fill;files.Margin=new Padding(0,0,12,0);files.View=View.Details;files.FullRowSelect=true;files.HideSelection=false;files.MultiSelect=true;files.GridLines=false;
+            var main=split;main.Size=new Size(940,500);main.Dock=DockStyle.Fill;main.Margin=new Padding(0);main.Orientation=Orientation.Vertical;
+            main.BackColor=Color.FromArgb(214,209,195);main.SplitterWidth=5;main.Panel1MinSize=220;main.Panel2MinSize=300;main.SplitterDistance=410;
+            main.Panel1.BackColor=paper;main.Panel2.BackColor=paper;main.Panel1.Padding=new Padding(0,0,5,0);main.Panel2.Padding=new Padding(5,0,0,0);
+            files.Dock=DockStyle.Fill;files.Margin=new Padding(0);files.View=View.Details;files.FullRowSelect=true;files.HideSelection=false;files.MultiSelect=true;files.GridLines=false;
             files.Columns.Add(L.T("s048"),260);files.Columns.Add(L.T("s049"),86);
             files.OwnerDraw=true;
             files.DrawColumnHeader+=delegate(object sender,DrawListViewColumnHeaderEventArgs e){e.DrawDefault=true;};
@@ -519,9 +521,9 @@ namespace QuickFiling {
             files.Resize+=delegate{if(files.Columns.Count==2)files.Columns[0].Width=Math.Max(100,files.ClientSize.Width-files.Columns[1].Width-SystemInformation.VerticalScrollBarWidth-2);};
 files.SelectedIndexChanged+=delegate{UpdateSelected();};
             files.DoubleClick+=delegate{OpenSelected();};
-            main.Controls.Add(files,0,0);
-            var right=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=5,Margin=new Padding(0)};
-            right.RowStyles.Add(new RowStyle(SizeType.Absolute,42));right.RowStyles.Add(new RowStyle(SizeType.Absolute,36));right.RowStyles.Add(new RowStyle(SizeType.Absolute,49));right.RowStyles.Add(new RowStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.Absolute,53));
+            main.Panel1.Controls.Add(files);
+            var right=rightPanel;right.Dock=DockStyle.Fill;right.ColumnCount=1;right.RowCount=5;right.Margin=new Padding(0);
+            right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.Absolute,42));right.RowStyles.Add(new RowStyle(SizeType.Absolute,36));right.RowStyles.Add(new RowStyle(SizeType.Absolute,49));right.RowStyles.Add(new RowStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.Absolute,53));
             selectedName.Dock=DockStyle.Fill;selectedName.TextAlign=ContentAlignment.MiddleLeft;selectedName.Font=new Font("Microsoft JhengHei",13,FontStyle.Bold);selectedName.BackColor=Color.White;selectedName.Padding=new Padding(2,0,8,0);selectedName.AutoEllipsis=true;
             selectedInfo.Dock=DockStyle.Fill;selectedInfo.Padding=new Padding(50,0,8,0);selectedInfo.TextAlign=ContentAlignment.MiddleLeft;selectedInfo.AutoEllipsis=true;selectedInfo.BackColor=Color.White;
             var namePanel=infoPanel;namePanel.Dock=DockStyle.Fill;namePanel.BackColor=Color.White;namePanel.Margin=new Padding(0);namePanel.ColumnCount=2;namePanel.RowCount=1;
@@ -529,7 +531,7 @@ files.SelectedIndexChanged+=delegate{UpdateSelected();};
             typeIcon.Dock=DockStyle.Fill;typeIcon.Margin=new Padding(4,0,4,0);typeIcon.SizeMode=PictureBoxSizeMode.CenterImage;
             namePanel.Controls.Add(typeIcon,0,0);namePanel.Controls.Add(selectedName,1,0);
             right.Controls.Add(namePanel,0,0);right.Controls.Add(selectedInfo,0,1);
-            var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false,Margin=new Padding(0,4,0,0)};
+            var actions=actionBar;actions.Dock=DockStyle.Fill;actions.WrapContents=true;actions.Margin=new Padding(0,4,0,0);
             open=Btn(L.T("s050"),83,false);open.Click+=delegate{OpenSelected();};actions.Controls.Add(open);
             skip=Btn(L.T("s051"),83,false);skip.Click+=delegate{Skip();};actions.Controls.Add(skip);
             delete=Btn(L.T("s052"),83,false);delete.BackColor=Color.FromArgb(253,226,219);delete.Click+=delegate{DeleteSelected();};tips.SetToolTip(delete,L.T("s053"));actions.Controls.Add(delete);
@@ -538,19 +540,20 @@ files.SelectedIndexChanged+=delegate{UpdateSelected();};
             targetButtons.Dock=DockStyle.Fill;targetButtons.AutoScroll=true;targetButtons.WrapContents=true;targetButtons.Margin=new Padding(0,7,0,4);
             empty.Text=L.T("s055");empty.Size=new Size(440,66);empty.ForeColor=Color.DimGray;
             right.Controls.Add(targetButtons,0,3);
-            var tools=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false,Padding=new Padding(0,4,0,0)};
+            var tools=toolBar;tools.Dock=DockStyle.Fill;tools.WrapContents=true;tools.Margin=new Padding(0);tools.Padding=new Padding(0,4,0,0);
             browse=Btn(L.T("s056"),122,true);browse.Click+=delegate{Browse();};tools.Controls.Add(browse);
             manage=Btn(L.T("s057"),108,false);manage.Click+=delegate{Manage();};tools.Controls.Add(manage);
             refresh=Btn(L.T("s058"),108,false);refresh.Click+=delegate{if(LoadFiles(SelectedPath))SetStatus(L.T("s059"));};tools.Controls.Add(refresh);
-            right.Controls.Add(tools,0,4);main.Controls.Add(right,1,0);root.Controls.Add(main,0,1);
+            right.Controls.Add(tools,0,4);main.Panel2.Controls.Add(right);root.Controls.Add(main,0,1);
             status.Dock=DockStyle.Fill;status.Margin=new Padding(0,2,0,0);status.TextAlign=ContentAlignment.MiddleLeft;status.AutoEllipsis=true;status.Text=L.T("s060");
             root.Controls.Add(status,0,2);
             LoadFiles(null);RenderDestinations();UpdateSelected();
+            split.SplitterMoved+=delegate{FitRight();};split.Panel2.SizeChanged+=delegate{FitRight();};Shown+=delegate{FitRight();};
             FormClosing+=delegate{string warning=FinalizeBatch();if(warning!=null&&!testMode)MessageBox.Show(this,warning,L.T("s061"));};
         }
         Button Btn(string text,int width,bool accent) {
             var b=new Button{Text=text,Width=Math.Max(width,TextRenderer.MeasureText(text,Font).Width+16),Height=36,AutoEllipsis=true,FlatStyle=FlatStyle.Flat,BackColor=accent?yellow:Color.White,ForeColor=ink,Margin=new Padding(0,4,8,4)};
-            b.FlatAppearance.BorderColor=Color.FromArgb(199,191,167);tips.SetToolTip(b,text);return b;
+            b.Tag=width;b.FlatAppearance.BorderColor=Color.FromArgb(199,191,167);tips.SetToolTip(b,text);return b;
         }
         string SelectedPath { get { return files.SelectedItems.Count==1 ? (string)files.SelectedItems[0].Tag : null; } }
         string[] SelectedPaths {get{return files.SelectedItems.Cast<ListViewItem>().Select(x=>(string)x.Tag).ToArray();}}
@@ -599,7 +602,7 @@ files.SelectedIndexChanged+=delegate{UpdateSelected();};
         void SelectIndex(int i){if(files.Items.Count==0)return;foreach(ListViewItem x in files.SelectedItems.Cast<ListViewItem>().ToArray())x.Selected=false;var next=files.Items[Math.Max(0,Math.Min(i,files.Items.Count-1))];next.Selected=true;next.Focused=true;next.EnsureVisible();}
         void UpdateSelected() {
             string[] paths=SelectedPaths;bool has=paths.Length>0;string p=has?paths[0]:null;
-            files.Invalidate();int position=has?(files.FocusedItem!=null&&files.FocusedItem.Selected?files.FocusedItem.Index+1:files.SelectedIndices[0]+1):0;counter.Text=L.T("s047")+"："+position+"/"+files.Items.Count;tips.SetToolTip(counter,counter.Text);
+            files.Invalidate();counter.Text=String.Format(L.T("s066"),files.Items.Count);tips.SetToolTip(counter,counter.Text);
             if(paths.Length==1){try{var i=new FileInfo(p);selectedName.Text=i.Name;tips.SetToolTip(selectedName,p);selectedInfo.Text=(String.IsNullOrEmpty(i.Extension)?L.T("s067"):i.Extension)+"  ｜  "+SizeText(i.Length)+"  ｜  "+L.T("s068")+i.LastWriteTime.ToString("yyyy/MM/dd HH:mm");}catch{selectedName.Text=Path.GetFileName(p);selectedInfo.Text=L.T("s069");}}
             else if(has){selectedName.Text=String.Format(L.T("s070"),paths.Length);long total=0;foreach(var x in paths)try{total+=new FileInfo(x).Length;}catch{}selectedInfo.Text=L.T("s071")+SizeText(total);tips.SetToolTip(selectedName,String.Join("\n",paths));}
             else{selectedName.Text=L.T("s072");selectedInfo.Text=L.T("s073");tips.SetToolTip(selectedName,"");}
@@ -618,7 +621,46 @@ files.SelectedIndexChanged+=delegate{UpdateSelected();};
                 var b=Btn((i<9?(i+1)+"  ·  ":"")+name,208,true);b.Width=208;b.Height=54;b.AutoEllipsis=true;b.TextAlign=ContentAlignment.MiddleLeft;b.Padding=new Padding(8,0,0,0);
                 tips.SetToolTip(b,path);b.Click+=delegate{MoveSelected(path,null);};targetButtons.Controls.Add(b);
             }
-            targetButtons.ResumeLayout();UpdateSelected();
+            targetButtons.ResumeLayout();FitRight();UpdateSelected();
+        }
+        static int TextMinimum(Button b){return TextRenderer.MeasureText(b.Text,b.Font).Width+b.Padding.Horizontal+16;}
+        static int Desired(Button b){return Math.Max((int)b.Tag,TextMinimum(b));}
+        static void PairWidths(Button[] bs,int available){
+            for(int i=0;i<bs.Length;i+=2){
+                Button a=bs[i];int am=TextMinimum(a),ad=Desired(a),aa=Math.Max(1,available-a.Margin.Horizontal);
+                if(i+1>=bs.Length){a.Width=Math.Min(ad,aa);break;}
+                Button b=bs[i+1];int bm=TextMinimum(b),bd=Desired(b),ba=Math.Max(1,available-b.Margin.Horizontal);
+                int budget=Math.Max(2,available-a.Margin.Horizontal-b.Margin.Horizontal);
+                if(am+bm<=budget){
+                    int spare=budget-am-bm;int wa=am+Math.Min(ad-am,spare/2);int wb=bm+Math.Min(bd-bm,spare-(wa-am));
+                    wa+=Math.Min(ad-wa,budget-wa-wb);a.Width=wa;b.Width=wb;
+                }else{a.Width=Math.Min(ad,aa);b.Width=Math.Min(bd,ba);}
+            }
+        }
+        static int FitBar(FlowLayoutPanel bar,int available){
+            var bs=bar.Controls.OfType<Button>().ToArray();if(bs.Length==0)return 0;
+            available=Math.Max(1,available-bar.Padding.Horizontal);
+            int minTotal=bs.Sum(b=>TextMinimum(b)+b.Margin.Horizontal);
+            if(minTotal<=available){
+                int spare=available-minTotal;
+                foreach(var b in bs){int m=TextMinimum(b),extra=Math.Min(Desired(b)-m,spare);b.Width=m+extra;spare-=extra;}
+            }else PairWidths(bs,available);
+            int rows=1,used=0,maxHeight=bs.Max(b=>b.Height+b.Margin.Vertical);
+            foreach(var b in bs){int w=b.Width+b.Margin.Horizontal;if(used>0&&used+w>available){rows++;used=0;}used+=w;}
+            return rows*maxHeight+bar.Padding.Vertical+bar.Margin.Vertical+2;
+        }
+        void FitRight(){
+            if(fitting||rightPanel.ClientSize.Width<1||actionBar.Controls.Count==0||toolBar.Controls.Count==0)return;
+            fitting=true;
+            try{
+                int w=rightPanel.ClientSize.Width;
+                rightPanel.SuspendLayout();actionBar.SuspendLayout();toolBar.SuspendLayout();targetButtons.SuspendLayout();
+                int h1=FitBar(actionBar,w-actionBar.Margin.Horizontal),h2=FitBar(toolBar,w-toolBar.Margin.Horizontal);
+                rightPanel.RowStyles[2].Height=h1;rightPanel.RowStyles[4].Height=h2;
+                int room=Math.Max(1,w-targetButtons.Margin.Horizontal-SystemInformation.VerticalScrollBarWidth-3);
+                empty.Width=Math.Min(440,room);
+                PairWidths(targetButtons.Controls.OfType<Button>().ToArray(),room);
+            }finally{targetButtons.ResumeLayout();actionBar.ResumeLayout();toolBar.ResumeLayout();rightPanel.ResumeLayout();fitting=false;}
         }
         void SetStatus(string s){status.Text=s;tips.SetToolTip(status,s);}
         void Fail(string msg){SetStatus(msg);if(!testMode)MessageBox.Show(this,msg,"QuickFiling",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
@@ -712,6 +754,15 @@ files.SelectedIndexChanged+=delegate{UpdateSelected();};
         public void TestChangeSource(string folder){testSourceChoice=folder;SourceLinkClicked(sourceFolderLink,null);testSourceChoice=null;}
         public string TestSourceTooltip{get{return tips.GetToolTip(sourceFolderLink);}}
         public string TestCounter{get{return counter.Text;}}
+        public bool TestMinLayout{get{return counter.Parent.PointToScreen(new Point(counter.Right,counter.Top)).X<=PointToScreen(new Point(ClientSize.Width,0)).X&&split.Right<=split.Parent.ClientSize.Width&&files.Columns[0].Width>=100;}} public bool TestResponsiveSplit(string preview){
+            int initial=split.SplitterDistance,name=files.Columns[0].Width,size=files.Columns[1].Width;
+            int max=split.ClientSize.Width-split.SplitterWidth-split.Panel2MinSize;
+            split.SplitterDistance=max;FitRight();Application.DoEvents();
+            var bs=targetButtons.Controls.OfType<Button>().ToArray();
+            bool ok=split.SplitterDistance>initial&&files.Columns[0].Width>name&&files.Columns[1].Width==size&&bs.Length>=2&&bs[0].Top==bs[1].Top&&bs.Take(2).All(b=>b.Width>=TextMinimum(b));
+            using(var bmp=new Bitmap(Width,Height)){DrawToBitmap(bmp,new Rectangle(0,0,Width,Height));bmp.Save(preview,System.Drawing.Imaging.ImageFormat.Png);}
+            split.SplitterDistance=initial;FitRight();Application.DoEvents();return ok;
+        }
         public bool TestHeaderLayout{get{return title.Text=="QuickFiling"&&sourceFolderLink.LinkArea.Length==sourceFolderLink.Text.Length&&files.Parent.PointToScreen(files.Location).Y==infoPanel.Parent.PointToScreen(infoPanel.Location).Y;}} public string TestLayoutInfo{get{return title.Text+";"+sourceFolderLink.Text+";"+sourceFolderLink.LinkArea.Length+";"+files.PointToScreen(Point.Empty).Y+";"+infoPanel.PointToScreen(Point.Empty).Y+";"+counter.Text+";"+TestSourceTooltip;}}
         public string TestSource {get{return desktop;}}
         public void TestSelectAll(){var k=Keys.Control|Keys.A;var m=Message.Create(Handle,0x100,(IntPtr)(int)Keys.A,IntPtr.Zero);ProcessCmdKey(ref m,k);}
@@ -775,12 +826,12 @@ string fakeLocal=Path.Combine(root,"fake-local");
                 Assert(PathDialog.TryPath(d1,out chosen),"Path selection validated");
                 using(var f=new SortForm(desk,cfg,true)){
                     f.ShowInTaskbar=false;f.Location=new Point(-20000,-20000);f.Opacity=0;f.Show();Application.DoEvents();
-                    Assert(f.TestCount==3&&Moves.SamePath(f.TestSelected,a)&&f.TestDestCount==0,"Initial list");Assert(f.TestHeaderLayout&&f.TestCounter.EndsWith("1/3")&&f.TestSourceTooltip.Contains(desk)&&f.TestSourceTooltip.Contains(L.T("s062")),"Compact header, counter, link and alignment: "+f.TestLayoutInfo);
+                    Assert(f.TestCount==3&&Moves.SamePath(f.TestSelected,a)&&f.TestDestCount==0,"Initial list");Assert(f.TestHeaderLayout&&f.TestCounter==String.Format(L.T("s066"),3)&&f.TestSourceTooltip.Contains(desk)&&f.TestSourceTooltip.Contains(L.T("s062")),"Compact header, counter, link and alignment: "+f.TestLayoutInfo);
                     f.TestBrowse(chosen);Assert(f.TestCount==2&&Moves.SamePath(f.TestSelected,b)&&f.TestDestCount==1&&File.Exists(Path.Combine(d1,Path.GetFileName(a)))&&!File.Exists(a),"Browse adds and moves, next");
                     Assert(new Destinations(cfg).Paths.Count==1,"Persistence");
                     f.TestBrowse(d1);Assert(f.TestCount==1&&Moves.SamePath(f.TestSelected,c)&&f.TestDestCount==1,"Existing destination not duplicated");
                     f.TestUndo();Assert(f.TestCount==2&&File.Exists(b)&&Moves.SamePath(f.TestSelected,b),"Undo and selection");
-                    f.TestBrowse(d2);Assert(f.TestDestCount==2&&File.Exists(Path.Combine(d2,Path.GetFileName(b)))&&Moves.SamePath(f.TestSelected,c),"New destination added");
+                    f.TestBrowse(d2);Assert(f.TestDestCount==2&&File.Exists(Path.Combine(d2,Path.GetFileName(b)))&&Moves.SamePath(f.TestSelected,c),"New destination added");Assert(f.TestResponsiveSplit(Path.Combine(root,"responsive-preview.png")),"Resizable split, filename grows and two buttons remain in row");
                     Assert(f.TestHotkey(2,true)&&f.TestCount==1,"Repeated hotkey ignored"); Assert(f.TestHotkey(2,false)&&f.TestCount==0&&File.Exists(Path.Combine(d2,Path.GetFileName(c))),"Numeric hotkey moves"); f.TestUndo(); Assert(f.TestCount==1&&Moves.SamePath(f.TestSelected,c),"Undo hotkey move"); using(var bitmap=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(bitmap,new Rectangle(0,0,f.Width,f.Height));bitmap.Save(Path.Combine(root,"preview.png"),System.Drawing.Imaging.ImageFormat.Png);}
                     f.Close();
                 }
@@ -803,7 +854,7 @@ string fakeLocal=Path.Combine(root,"fake-local");
                     batch.Close();
                 }
                 using(var reopened=new SortForm(desk,cfg,true)){Assert(Moves.SamePath(reopened.TestSource,source2),"Remember source");reopened.TestChangeSource(desk);}
-                foreach(string language in L.Supported){L.Init(language);using(var preview=new SortForm(desk,cfg,true)){preview.ShowInTaskbar=false;preview.Location=new Point(-20000,-20000);preview.Opacity=0;preview.Size=preview.MinimumSize;preview.Show();Application.DoEvents();using(var bmp=new Bitmap(preview.Width,preview.Height)){preview.DrawToBitmap(bmp,new Rectangle(0,0,preview.Width,preview.Height));bmp.Save(Path.Combine(root,"lang-"+language+".png"),System.Drawing.Imaging.ImageFormat.Png);}preview.Close();}}L.Init("zh-TW");
+                foreach(string language in L.Supported){L.Init(language);using(var preview=new SortForm(desk,cfg,true)){preview.ShowInTaskbar=false;preview.Location=new Point(-20000,-20000);preview.Opacity=0;preview.Size=preview.MinimumSize;preview.Show();Application.DoEvents();Assert(preview.TestMinLayout,"Minimum width fits for "+language);using(var bmp=new Bitmap(preview.Width,preview.Height)){preview.DrawToBitmap(bmp,new Rectangle(0,0,preview.Width,preview.Height));bmp.Save(Path.Combine(root,"lang-"+language+".png"),System.Drawing.Imaging.ImageFormat.Png);}preview.Close();}}L.Init("zh-TW");
                 var ds=new Destinations(cfg);Assert(ds.Paths.Count==2,"Saved destinations loaded");ds.ReplaceList(ds.Paths.AsEnumerable().Reverse().ToArray());Assert(Moves.SamePath(new Destinations(cfg).Paths[0],d2),"Reorder persisted");
                 string target=Path.Combine(d1,Path.GetFileName(c));File.WriteAllText(target,"existing");
                 File.SetLastWriteTime(c,new DateTime(2026,12,28,10,12,34));
@@ -826,7 +877,7 @@ string fakeLocal=Path.Combine(root,"fake-local");
                 if(testRecycle){string recycleTest=Path.Combine(desk,"quickfiling-recycle-selftest-"+Guid.NewGuid().ToString("N")+".txt");
                 File.WriteAllText(recycleTest,"synthetic recycle test");
                 Assert(Recycler.Recycle(recycleTest,IntPtr.Zero)&&!File.Exists(recycleTest),"Verified Shell returned Recycle Bin item");}
-                File.WriteAllText(report,(testRecycle?"PASS: verified Windows Recycle Bin item; ":"PASS: Recycle test not repeated; ")+"name migration and destination settings preservation, modified-time descending, source and destination collision metadata, pasted path (spaces, Chinese, quotes), invalid path safeguards, file filters, initial empty buttons, Browse adds and moves, next-file selection, persistence, duplicate path, reorder, numeric hotkey and repeat guard, cancel/keep both/replace, Undo, overwrite safeguards, Unicode, nine language resources and layout renders, source change and persistence, Ctrl+A, batch move/Undo, partial cancellation, batch delete confirmation, Open dispatch, file icons, WinForms rendering.",Encoding.UTF8);return 0;
+                File.WriteAllText(report,(testRecycle?"PASS: verified Windows Recycle Bin item; ":"PASS: Recycle test not repeated; ")+"name migration and destination settings preservation, modified-time descending, source and destination collision metadata, pasted path (spaces, Chinese, quotes), invalid path safeguards, file filters, initial empty buttons, Browse adds and moves, next-file selection, persistence, duplicate path, reorder, numeric hotkey and repeat guard, cancel/keep both/replace, Undo, overwrite safeguards, Unicode, nine language resources and layout renders, total count, adjustable source/destination split with responsive buttons, source change and persistence, Ctrl+A, batch move/Undo, partial cancellation, batch delete confirmation, Open dispatch, file icons, WinForms rendering.",Encoding.UTF8);return 0;
             }catch(Exception ex){File.WriteAllText(report,"FAIL: "+ex,Encoding.UTF8);return 1;}
         }
     }
