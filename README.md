@@ -1,22 +1,63 @@
 # QuickFiling
 
-Windows 檔案快速歸檔工具。你決定目的地，QuickFiling 幫你減少操作步驟。直接執行 QuickFiling.exe；不需安裝 Python、Visual Studio 或額外 SDK。適用於有 .NET Framework 的 Windows 10/11（x64）。
+**File faster. Stay in control.** A lightweight Windows desktop utility for moving files from an inbox or cluttered desktop into your own folders, one click or keystroke at a time.
 
-## 使用方式
+[繁體中文](README.zh-TW.md)
 
-- 首次啟動自動取得目前 Windows 使用者的桌面資料夾。點大標的資料夾名稱可更換來源（工具提示有完整路徑），下次啟動接續上次來源；右上只顯示待歸檔數量。
-- 只列來源第一層一般檔案（不含資料夾、捷徑、隱藏、系統及重新解析點），依最後修改時間由新到舊。檔案詳細區顯示類型圖示、大小及修改時間。拖曳左右直分隔線可調整兩欄寬度；目的地按鈕依標籤及可用空間縮放、換行。
-- Ctrl 選擇個別檔案，Shift 選擇連續範圍，Ctrl+A 全選。Open 開啟選取的檔案；可執行類型會先提醒。Skip 跳過選取範圍。
-- Browse 可選擇或貼上目的地路徑，直接移動選取檔案並保存目的地按鈕。1–9 熱鍵對應前九個按鈕。以管理按鈕調整目的地。
-- 同名檔案對照修改時間及檔案大小，選擇取代、保留兩個或取消。批次移動逐檔判斷，取消或失敗會停止後續檔案；已成功移動的部分可 Undo。
-- Undo 還原本次程式執行期間最近一次成功移動的批次；若原位置已有同名檔案或目的地已變動，拒絕覆寫。取代前的目的地檔案暫留供復原，後續僅嘗試回收；不能回收就保留並提示。
-- Delete 只嘗試移到 Windows 資源回收筒；多檔先確認。不支援回收的目的地安全停止，不改為永久刪除。Delete 的還原由 Windows 資源回收筒操作。
-- 九種內嵌靜態語系：繁體中文、簡體中文、英文、日文、韓文、西班牙文、法文、德文、義大利文。依 Windows 使用者第一優先介面語言選擇，未支援的語言回退英文。檔案圖示優先採本機 Windows Shell 對應圖示，無關聯時使用程式內繪製圖示。
+![QuickFiling with a file selected and six remembered destination folders (demo data)](docs/images/quickfiling-en.png)
 
-設定僅儲存於使用者本機，備份不含實際檔案、來源或目的地路徑設定。程式本身不需連網。先用測試檔案熟悉檔案移動及同名處理方式；非固定磁碟、網路磁碟或雲端同步資料夾可能有額外限制。此版尚未公開發行。
+## Why QuickFiling?
 
-## Build
+You know where your files belong. QuickFiling saves you from repeatedly opening Explorer windows, digging through paths, dragging files, and figuring out which file comes next. It does not automatically classify files or upload them to an AI service; you choose every destination.
 
-在 Windows PowerShell 執行 build.ps1，使用既有 .NET Framework C# 編譯器將 C# 原始碼、ICO 和 lang 下的九種 TSV 語系嵌入 EXE，不需另安裝 SDK。
+## Getting started
 
-測試模式：傳入 `--self-test-no-recycle <新建的空測試資料夾>`，只建立及操作合成測試資料；`--self-test` 額外驗證 Windows 資源回收筒，會產生合成測試回收項目。請使用獨立空資料夾。
+- **Windows 10/11 (x64)** with .NET Framework. No separate Python, Visual Studio, app installer, or account is required to run the portable executable.
+- Download the EXE from the [Releases page](https://github.com/mengchiu/QuickFiling/releases) once the first release is published. During private review, the current build is included in the repository.
+- Try it on a small folder of sample files before using it with valuable documents.
+- Double-click QuickFiling.exe. On first launch it reads your Windows Desktop folder. Click the underlined folder name in the header to change the source. It remembers your last source.
+
+### A typical filing session
+
+1. Select the next file in the list, or select multiple files with Ctrl/Shift/Ctrl+A.
+2. Click **Open** if you want to review the file in its associated application.
+3. Choose **Browse...** and pick a destination folder (you can paste its full path). QuickFiling moves the selection there and saves a destination button for next time.
+4. For subsequent files, click a remembered destination, or press 1–9. The next file is highlighted automatically.
+5. **Skip** leaves the selected files in place. **Undo** reverses the most recent successful move batch within the current session.
+
+## Features
+
+- Most recently modified files first, with a visible file-type icon, size and modification time.
+- Saved destinations and source folder; no preconfigured personal paths.
+- Resizable split between the filename list and responsive destination buttons.
+- Open all selected files; potentially executable types prompt before opening.
+- Same-name conflict dialog: compare both sizes and modification timestamps, then choose Replace, Keep both (numbered names), or Cancel.
+- Recycle Bin only for Delete, with confirmation before multiple files; no permanent deletion fallback.
+- Nine built-in UI languages: English, Traditional Chinese, Simplified Chinese, Japanese, Korean, Spanish, French, German and Italian. Windows' first preferred display language is used if supported; otherwise English.
+
+## File safety and privacy
+
+QuickFiling works on the top level of the selected source folder. It excludes subfolders, shortcuts, hidden/system files and reparse-point files. It does not upload files, use an AI API or require an internet connection. Settings are stored locally in the current user's application-data folder.
+
+- Moves are real file moves, not copies. Review destination and collision choices carefully.
+- Undo is **only for the most recent successful move batch**, including partially completed batches, while the app is open. A conflicting or modified file prevents restoration rather than being overwritten.
+- Replaced files are temporarily retained to support Undo. If the old backup cannot be sent to the Recycle Bin later, it is retained and the app reports its path.
+- Delete is not undone by QuickFiling. Restore files using the Windows Recycle Bin. If Windows cannot recycle a file, QuickFiling refuses the operation rather than silently permanently deleting it.
+- Network shares, cloud-synced folders, removable media, and cross-volume moves may behave differently. These scenarios have not been comprehensively tested; keep backups and start with disposable files.
+- The portable executable is unsigned. Windows SmartScreen or an organization's security policies may warn or block it. Verify the origin and checksum of the download; do not disable your security controls to run it.
+
+## Build from source
+
+Open PowerShell in the repository and run:
+
+```powershell
+.\build.ps1
+```
+
+The build uses the existing Windows .NET Framework C# compiler, WinForms, and the built-in Windows APIs. The nine static TSV language files and icon are embedded in the resulting EXE.
+
+For local verification, create a **new, empty** test folder, then run `QuickFiling.exe --self-test-no-recycle <path>`. The full `--self-test` also sends synthetic files to the Windows Recycle Bin. Do not point either mode at a real working folder.
+
+## Status
+
+Private review of an initial release candidate. License and public release are pending maintainer approval. This is an independent, small desktop utility; no support SLA is promised.
