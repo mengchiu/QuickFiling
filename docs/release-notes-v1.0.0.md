@@ -1,6 +1,6 @@
 # v1.0.0 — Initial release candidate
 
-Portable Windows file organizer. Choose destinations yourself; move files with a click or number key.
+Portable Windows file organizer (MIT-licensed, independent and free of charge). Choose destinations yourself; move files with a click or number key.
 
 - Remembered destination folders and a switchable source folder.
 - File metadata and file-type icons; resizable two-pane layout.
@@ -16,7 +16,7 @@ Proposed release asset: QuickFiling.exe (Windows x64, .NET Framework). This exec
 Current candidate SHA-256:
 
 ```
-D3F0B1ADA975E133D87F1B51C314EDC70926CD25BECF7FDE308303668B3D1080
+4E0605383209DA8DC2432E8588F02D9380F67C472C8C439811321884491A15AA
 ```
 
 ## Known limits

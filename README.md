@@ -60,4 +60,4 @@ For local verification, create a **new, empty** test folder, then run `QuickFili
 
 ## Status
 
-Private review of an initial release candidate. License and public release are pending maintainer approval. This is an independent, small desktop utility; no support SLA is promised.
+QuickFiling is a free-of-charge, independent desktop utility; the initial public release is pending. Project-owned software and documentation are licensed under the [MIT License](LICENSE), including commercial reuse as permitted by the license. Third-party names and associated file-type icons in demonstration screenshots belong to their respective owners. No affiliation with other software or legal-service providers is implied. No support SLA is promised.
