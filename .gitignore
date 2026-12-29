@@ -1,0 +1,4 @@
+destinations.txt
+build-*/
+test-*/
+*.tmp
