@@ -1,0 +1,94 @@
+s000	Kein freier Dateiname verfügbar.
+s001	Quelldatei fehlt, ist nicht lesbar oder keine reguläre Datei.
+s002	Der Zielordner existiert nicht mehr.
+s003	Quell- und Zielordner müssen verschieden sein.
+s004	Ordner oder Verknüpfung nicht ersetzbar. Beide behalten.
+s005	Verschieben nicht bestätigt. Beide Orte prüfen.
+s006	\nSicherung der vorherigen Datei:\n
+s007	Gleichnamige Datei am Quellort vorhanden. Konflikt vor dem Rückgängigmachen lösen.
+s008	Zieldatei fehlt.
+s009	Zieldatei wurde geändert. Rückgängig aus Sicherheitsgründen gestoppt.
+s010	Vorherige Sicherung fehlt. Vollständiges Rückgängigmachen nicht möglich.
+s011	Rückgängig nicht bestätigt. Beide Orte prüfen.
+s012	Vorherige Sicherung konnte nicht wiederhergestellt werden:\n
+s013	Vorherige Sicherung erhalten unter: 
+s014	Nur ausgewählte reguläre Dateien können in den Papierkorb.
+s015	Papierkorb nur auf lokalen Festplatten unterstützt.
+s016	Windows bestätigte Papierkorb nicht. Datei bleibt erhalten.
+s017	Windows bestätigte kein Papierkorbelement. Papierkorb prüfen.
+s018	Gleichnamige Datei
+s019	Datei mit diesem Namen vorhanden
+s020	Quelldatei
+s021	Ziel (vorhandene Datei)
+s022	Ersetzen
+s023	Beide behalten
+s024	Abbrechen
+s025	Geändert: 
+s026	\nGröße: entfällt (Ordner)
+s027	Geändert: nicht verfügbar\nGröße: nicht verfügbar
+s028	\nGröße: 
+s029	Quellordner wählen
+s030	Zielordner wählen
+s031	Vollständigen Quellpfad einfügen, wechseln und speichern.
+s032	Ordnerpfad einfügen, Auswahl verschieben und Schaltfläche speichern.
+s033	Ordnerpfad einfügen, um Zielschaltfläche zu speichern.
+s034	Vollständiger Pfad
+s035	Durchsuchen...
+s036	Quelle wechseln
+s037	Wählen und verschieben
+s038	OK
+s039	Absoluten Pfad eines vorhandenen Ordners eingeben.
+s040	Ziele verwalten
+s041	Nach oben
+s042	Nach unten
+s043	Taste entfernen
+s044	Speichern
+s045	Desktop
+s046	Quelle ändern...
+s047	Dateien zum Sortieren
+s048	Name
+s049	Größe
+s050	Öffnen
+s051	Überspringen
+s052	Löschen
+s053	In den Windows-Papierkorb
+s054	Rückgängig
+s055	Keine gespeicherten Ziele.\nDurchsuchen, um Auswahl zu verschieben und Taste hinzuzufügen.
+s056	Durchsuchen...
+s057	Tasten verwalten
+s058	Aktualisieren
+s059	Quellordner erneut eingelesen.
+s060	Zieltasten oder 1–9: Auswahl verschieben.
+s061	Sicherung erhalten
+s062	Quelle: 
+s063	Quellordner fehlt oder ist nicht lesbar.
+s064	Quelle geändert: 
+s065	Quellordner nicht lesbar: 
+s066	{0} Dateien, {1} ausgewählt
+s067	Keine Erweiterung
+s068	Geändert: 
+s069	Dateiinformationen nicht verfügbar.
+s070	{0} Dateien ausgewählt
+s071	Gesamtgröße: 
+s072	Keine Datei ausgewählt
+s073	Keine passenden Dateien. Aktualisieren.
+s074	Datei fehlt oder ist nicht lesbar.
+s075	Kann Programme ausführen oder System ändern. Öffnen?\n
+s076	Datei öffnen
+s077	Öffnen nicht möglich: 
+s078	Übersprungen. Dateien bleiben am Quellort.
+s079	Quelle kann nicht als Ziel gewählt werden.
+s080	Zielordner existiert nicht.
+s081	Ziel gespeichert: 
+s082	Datei liegt nicht im aktuellen Quellordner.
+s083	Restliche Verschiebungen abgebrochen.
+s084	Verschieben unvollständig: 
+s085	{0} Dateien verschoben
+s086	{0} ausgewählte Dateien in den Papierkorb verschieben?
+s087	Löschen bestätigen
+s088	Restliche Löschungen abgebrochen. Nicht bearbeitete Dateien bleiben erhalten.
+s089	Löschen unvollständig: 
+s090	{0} Dateien in den Papierkorb verschoben
+s091	{0} Dateien wiederhergestellt
+s092	Einige Dateien konnten nicht wiederhergestellt werden. Verbleibende erneut versuchen:\n
+s093	QuickFiling läuft bereits.

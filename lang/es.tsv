@@ -1,0 +1,94 @@
+s000	No hay un nombre disponible.
+s001	El archivo de origen no existe, no es legible o no es un archivo normal.
+s002	La carpeta de destino ya no existe.
+s003	El origen y el destino deben ser distintos.
+s004	No se puede reemplazar una carpeta o enlace. Conserva ambos.
+s005	No se pudo verificar el traslado. Comprueba ambas ubicaciones.
+s006	\nCopia de seguridad del archivo anterior:\n
+s007	Ya existe un archivo con ese nombre en el origen. Resuélvelo antes de deshacer.
+s008	No se encuentra el archivo de destino.
+s009	El archivo de destino cambió. Se detuvo la operación por seguridad.
+s010	Falta la copia anterior; no se puede deshacer por completo.
+s011	No se pudo verificar la reversión. Comprueba ambas ubicaciones.
+s012	No se pudo restaurar la copia anterior:\n
+s013	Copia anterior conservada en: 
+s014	Solo los archivos normales seleccionados pueden ir a la papelera.
+s015	La papelera solo se admite en discos locales fijos.
+s016	Windows no confirmó el envío a la papelera. Se conservó el archivo.
+s017	Windows no confirmó el elemento reciclado. Comprueba la papelera.
+s018	Archivo duplicado
+s019	Ya existe un archivo con ese nombre
+s020	Archivo de origen
+s021	Destino (archivo existente)
+s022	Reemplazar
+s023	Conservar ambos
+s024	Cancelar
+s025	Modificado: 
+s026	\nTamaño: N/D (carpeta)
+s027	Modificado: no disponible\nTamaño: no disponible
+s028	\nTamaño: 
+s029	Elegir carpeta de origen
+s030	Elegir carpeta de destino
+s031	Pega la ruta completa del origen para cambiarla y guardarla.
+s032	Pega una ruta para mover la selección y guardar el botón.
+s033	Pega una ruta para guardar el botón de destino.
+s034	Ruta completa
+s035	Examinar...
+s036	Cambiar origen
+s037	Elegir y mover
+s038	Aceptar
+s039	Introduce la ruta absoluta de una carpeta existente.
+s040	Gestionar destinos
+s041	Subir
+s042	Bajar
+s043	Quitar botón
+s044	Guardar
+s045	Escritorio
+s046	Cambiar origen...
+s047	Archivos por organizar
+s048	Nombre
+s049	Tamaño
+s050	Abrir
+s051	Omitir
+s052	Eliminar
+s053	Enviar a la papelera de Windows
+s054	Deshacer
+s055	Sin destinos guardados.\nExamina para mover la selección y añadir un botón.
+s056	Examinar...
+s057	Gestionar botones
+s058	Actualizar
+s059	Carpeta de origen actualizada.
+s060	Botones de destino o 1–9: mover selección.
+s061	Copia conservada
+s062	Origen: 
+s063	Carpeta de origen inexistente o ilegible.
+s064	Origen cambiado: 
+s065	No se puede leer el origen: 
+s066	{0} archivos, {1} seleccionados
+s067	Sin extensión
+s068	Modificado: 
+s069	Información no disponible.
+s070	{0} archivos seleccionados
+s071	Tamaño total: 
+s072	Ningún archivo seleccionado
+s073	No hay archivos válidos. Prueba Actualizar.
+s074	Archivo inexistente o ilegible.
+s075	Puede ejecutar un programa o cambiar el sistema. ¿Abrir?\n
+s076	Abrir archivo
+s077	No se puede abrir: 
+s078	Omitido. Los archivos siguen en el origen.
+s079	El origen no puede ser el destino.
+s080	La carpeta de destino no existe.
+s081	Destino guardado: 
+s082	El archivo no está en la carpeta de origen actual.
+s083	Traslados restantes cancelados.
+s084	Traslado incompleto: 
+s085	{0} archivos movidos
+s086	¿Enviar {0} archivos seleccionados a la papelera?
+s087	Confirmar eliminación
+s088	Eliminaciones restantes canceladas. Se conservaron los demás archivos.
+s089	Eliminación incompleta: 
+s090	{0} archivos enviados a la papelera
+s091	{0} archivos restaurados
+s092	No se pudieron restaurar algunos archivos. Reintenta los restantes:\n
+s093	QuickFiling ya está abierto.

@@ -1,0 +1,94 @@
+s000	Nessun nome disponibile.
+s001	Il file di origine manca, è illeggibile o non è un file normale.
+s002	La cartella di destinazione non esiste più.
+s003	Origine e destinazione devono essere diverse.
+s004	Impossibile sostituire cartelle o collegamenti. Conserva entrambi.
+s005	Verifica dello spostamento non riuscita. Controlla entrambe le posizioni.
+s006	\nBackup del file precedente:\n
+s007	File omonimo già presente all’origine. Risolvi il conflitto prima di annullare.
+s008	Il file di destinazione non è presente.
+s009	Il file di destinazione è cambiato. Annullamento interrotto per sicurezza.
+s010	Backup precedente mancante. Impossibile annullare completamente.
+s011	Verifica dell’annullamento non riuscita. Controlla entrambe le posizioni.
+s012	Impossibile ripristinare il backup precedente:\n
+s013	Backup precedente conservato in: 
+s014	Solo i file normali selezionati possono andare nel Cestino.
+s015	Cestino supportato solo su unità locali fisse.
+s016	Windows non ha confermato il Cestino. File conservato.
+s017	Windows non ha confermato l’elemento nel Cestino. Controllalo.
+s018	File duplicato
+s019	Esiste già un file con questo nome
+s020	File di origine
+s021	Destinazione (file esistente)
+s022	Sostituisci
+s023	Conserva entrambi
+s024	Annulla
+s025	Modificato: 
+s026	\nDimensione: N/D (cartella)
+s027	Modificato: non disponibile\nDimensione: non disponibile
+s028	\nDimensione: 
+s029	Scegli cartella di origine
+s030	Scegli cartella di destinazione
+s031	Incolla il percorso completo dell’origine per cambiarlo e salvarlo.
+s032	Incolla un percorso per spostare i file selezionati e salvare il pulsante.
+s033	Incolla un percorso per salvare il pulsante di destinazione.
+s034	Percorso completo
+s035	Sfoglia...
+s036	Cambia origine
+s037	Scegli e sposta
+s038	OK
+s039	Inserisci il percorso assoluto di una cartella esistente.
+s040	Gestisci destinazioni
+s041	Sposta su
+s042	Sposta giù
+s043	Rimuovi pulsante
+s044	Salva
+s045	Desktop
+s046	Cambia origine...
+s047	File da organizzare
+s048	Nome
+s049	Dimensione
+s050	Apri
+s051	Salta
+s052	Elimina
+s053	Sposta nel Cestino di Windows
+s054	Annulla
+s055	Nessuna destinazione salvata.\nSfoglia per spostare la selezione e aggiungere un pulsante.
+s056	Sfoglia...
+s057	Gestisci pulsanti
+s058	Aggiorna
+s059	Cartella di origine riletta.
+s060	Pulsanti di destinazione o 1–9: sposta la selezione.
+s061	Backup conservato
+s062	Origine: 
+s063	Cartella di origine assente o illeggibile.
+s064	Origine modificata: 
+s065	Impossibile leggere l’origine: 
+s066	{0} file, {1} selezionati
+s067	Senza estensione
+s068	Modificato: 
+s069	Informazioni non disponibili.
+s070	{0} file selezionati
+s071	Dimensione totale: 
+s072	Nessun file selezionato
+s073	Nessun file idoneo. Prova Aggiorna.
+s074	File assente o illeggibile.
+s075	Può eseguire programmi o modificare il sistema. Aprire?\n
+s076	Apri file
+s077	Impossibile aprire: 
+s078	Saltato. I file restano all’origine.
+s079	L’origine non può essere la destinazione.
+s080	La cartella di destinazione non esiste.
+s081	Destinazione salvata: 
+s082	Il file non è nella cartella di origine corrente.
+s083	Spostamenti rimanenti annullati.
+s084	Spostamento incompleto: 
+s085	{0} file spostati
+s086	Spostare {0} file selezionati nel Cestino?
+s087	Conferma eliminazione
+s088	Eliminazioni rimanenti annullate. File non elaborati conservati.
+s089	Eliminazione incompleta: 
+s090	{0} file spostati nel Cestino
+s091	{0} file ripristinati
+s092	Impossibile ripristinare alcuni file. Riprova quelli rimanenti:\n
+s093	QuickFiling è già in esecuzione.

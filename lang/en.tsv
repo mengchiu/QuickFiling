@@ -1,0 +1,94 @@
+s000	No available name for the duplicate.
+s001	The source file is missing, unreadable or no longer a regular file.
+s002	The destination folder no longer exists.
+s003	Source and destination must differ.
+s004	Cannot replace a folder or link. Choose Keep both.
+s005	Move verification failed. Check both locations.
+s006	\nThe previous file is backed up at:\n
+s007	A file with that name exists at the source. Resolve it before undoing.
+s008	The destination file is missing.
+s009	The destination file changed. Undo stopped for safety.
+s010	The previous backup is missing. Cannot fully undo.
+s011	Undo verification failed. Check both locations.
+s012	Could not restore the previous backup:\n
+s013	Previous backup retained at: 
+s014	Only selected regular files can go to the Recycle Bin.
+s015	Recycle Bin is supported only on local fixed drives.
+s016	Windows could not confirm recycling. The file was kept.
+s017	Windows did not confirm a recycled item. Check the Recycle Bin.
+s018	Duplicate file
+s019	A file with this name exists
+s020	Source file
+s021	Destination (existing file)
+s022	Replace
+s023	Keep both
+s024	Cancel
+s025	Modified: 
+s026	\nSize: N/A (folder)
+s027	Modified: unavailable\nSize: unavailable
+s028	\nSize: 
+s029	Choose source folder
+s030	Choose destination folder
+s031	Paste the full source path to switch and remember it.
+s032	Paste a folder path to move the selection and save a destination button.
+s033	Paste a folder path to save a destination button.
+s034	Full path
+s035	Browse...
+s036	Change source
+s037	Choose and move
+s038	OK
+s039	Enter an existing absolute folder path, not a file or relative path.
+s040	Manage destinations
+s041	Move up
+s042	Move down
+s043	Remove button
+s044	Save
+s045	Desktop
+s046	Change source...
+s047	Files to organize
+s048	Name
+s049	Size
+s050	Open
+s051	Skip
+s052	Delete
+s053	Send to Windows Recycle Bin
+s054	Undo
+s055	No saved destinations.\nChoose Browse to move the selection and add a button.
+s056	Browse...
+s057	Manage buttons
+s058	Refresh
+s059	Source folder rescanned.
+s060	Destination buttons or 1–9: move selected files.
+s061	Backup retained
+s062	Source: 
+s063	Source folder is missing or unreadable.
+s064	Source changed: 
+s065	Cannot read source folder: 
+s066	{0} files, {1} selected
+s067	No extension
+s068	Modified: 
+s069	File details unavailable.
+s070	{0} files selected
+s071	Total size: 
+s072	No file selected
+s073	No eligible files in the source. Try Refresh.
+s074	File is missing or unreadable.
+s075	This file may run a program or change system settings. Open it?\n
+s076	Open file
+s077	Cannot open: 
+s078	Skipped. Files remain at the source.
+s079	Cannot choose the source as destination.
+s080	Destination folder does not exist.
+s081	Destination saved: 
+s082	File is not in the current source folder.
+s083	Remaining moves canceled.
+s084	Move incomplete: 
+s085	Moved {0} files
+s086	Send {0} selected files to the Recycle Bin?
+s087	Confirm deletion
+s088	Remaining deletions canceled. Unprocessed files were kept.
+s089	Delete incomplete: 
+s090	Sent {0} files to the Recycle Bin
+s091	Restored {0} files
+s092	Some files could not be restored. Retry the remaining items:\n
+s093	QuickFiling is already running.

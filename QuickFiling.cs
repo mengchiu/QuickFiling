@@ -6,9 +6,62 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Reflection;
 using Microsoft.VisualBasic.FileIO;
 
 namespace QuickFiling {
+
+    static class L {
+        static Dictionary<string,string> fallback=new Dictionary<string,string>();
+        static Dictionary<string,string> strings=new Dictionary<string,string>();
+        public static string Current {get;private set;}
+        public static readonly string[] Supported={"en","zh-TW","zh-CN","ja","ko","es","fr","de","it"};
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+        static extern bool GetUserPreferredUILanguages(uint flags,out uint count,[Out] char[] buffer,ref uint size);
+        public static string FirstLanguage(){
+            try{uint count,size=0;GetUserPreferredUILanguages(8,out count,null,ref size);if(size>0&&size<65536){char[] buf=new char[size];if(GetUserPreferredUILanguages(8,out count,buf,ref size)){string first=new string(buf).Split('\0')[0];if(first.Length>0)return first;}}}catch{}
+            return CultureInfo.CurrentUICulture.Name;
+        }
+        public static string Match(string name){
+            string n=(name??"").ToLowerInvariant();
+            if(n=="zh"||n.StartsWith("zh-")){
+                if(n.Contains("hant")||n=="zh-tw"||n=="zh-hk"||n=="zh-mo")return "zh-TW";
+                return "zh-CN";
+            }
+            string primary=n.Split('-')[0];return Supported.Contains(primary)?primary:"en";
+        }
+        static Dictionary<string,string> Read(string language){
+            var d=new Dictionary<string,string>(StringComparer.Ordinal);
+            using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("lang."+language+".tsv")){
+                if(stream==null)throw new IOException("Missing embedded language "+language);
+                using(var reader=new StreamReader(stream,new UTF8Encoding(false,true))){
+                    string line;while((line=reader.ReadLine())!=null){int tab=line.IndexOf('\t');if(tab>0)d.Add(line.Substring(0,tab),line.Substring(tab+1).Replace("\\n","\n"));}
+                }
+            }
+            return d;
+        }
+        public static void Init(string language=null){
+            Current=Match(language??FirstLanguage());fallback=Read("en");strings=Current=="en"?fallback:Read(Current);
+        }
+        public static string T(string key){
+            string value;if(strings.TryGetValue(key,out value))return value;if(fallback.TryGetValue(key,out value))return value;return key;
+        }
+        public static bool Validate(){
+            var en=Read("en");if(en.Count!=94)return false;
+            foreach(var lang in Supported){
+                var d=Read(lang);if(d.Count!=en.Count||en.Keys.Any(k=>!d.ContainsKey(k)||String.IsNullOrEmpty(d[k])))return false;
+                foreach(var k in en.Keys){
+                    var a=System.Text.RegularExpressions.Regex.Matches(en[k],@"\{\d+\}").Cast<System.Text.RegularExpressions.Match>().Select(x=>x.Value).OrderBy(x=>x).ToArray();
+                    var b=System.Text.RegularExpressions.Regex.Matches(d[k],@"\{\d+\}").Cast<System.Text.RegularExpressions.Match>().Select(x=>x.Value).OrderBy(x=>x).ToArray();
+                    if(!a.SequenceEqual(b))return false;
+                }
+            }
+            return Match("zh-Hant-HK")=="zh-TW"&&Match("zh-SG")=="zh-CN"&&Match("ja-JP")=="ja"&&Match("ru-RU")=="en";
+        }
+    }
+
     enum Choice { Cancel, KeepBoth, Replace }
     sealed class MoveRecord {
         public string Source, Destination, Backup;
@@ -28,7 +81,7 @@ namespace QuickFiling {
                 var a=File.GetAttributes(path);
                 if ((a & (FileAttributes.Directory|FileAttributes.Hidden|FileAttributes.System|FileAttributes.ReparsePoint))!=0) return false;
                 string e=Path.GetExtension(path).ToLowerInvariant();
-                return e!=".lnk" && e!=".url" && e!=".website" && e!=".appref-ms" && e!=".scf";
+                return !Path.GetFileName(path).StartsWith(".quickfiling-undo-",StringComparison.OrdinalIgnoreCase) && e!=".lnk" && e!=".url" && e!=".website" && e!=".appref-ms" && e!=".scf";
             } catch { return false; }
         }
         public static string[] Files(string folder) {
@@ -42,29 +95,46 @@ namespace QuickFiling {
                 string next=Path.Combine(folder,stem+" ("+i+")"+ext);
                 if(!Exists(next)) return next;
             }
-            throw new IOException("找不到可用的同名檔案名稱。");
+            throw new IOException(L.T("s000"));
+        }
+        [StructLayout(LayoutKind.Sequential)] struct FileIdentity {
+            public uint Attributes, CreationLow, CreationHigh, AccessLow, AccessHigh, WriteLow, WriteHigh;
+            public uint Volume, SizeHigh, SizeLow, Links, IndexHigh, IndexLow;
+        }
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+        static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string name,uint access,uint share,IntPtr security,uint disposition,uint flags,IntPtr template);
+        [DllImport("kernel32.dll",SetLastError=true)]
+        static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle handle,out FileIdentity info);
+        static bool SameFile(string a,string b){
+            using(var x=CreateFile(a,0,7,IntPtr.Zero,3,0x02000000,IntPtr.Zero))
+            using(var y=CreateFile(b,0,7,IntPtr.Zero,3,0x02000000,IntPtr.Zero)){
+                FileIdentity i,j;
+                if(x.IsInvalid||y.IsInvalid||!GetFileInformationByHandle(x,out i)||!GetFileInformationByHandle(y,out j))throw new IOException(L.T("s004"));
+                return i.Volume==j.Volume&&i.IndexHigh==j.IndexHigh&&i.IndexLow==j.IndexLow;
+            }
         }
         public static MoveRecord Move(string source,string folder,Choice choice) {
-            if(!Eligible(source)) throw new IOException("桌面檔案已不存在、無法讀取或不再是一般檔案。");
-            if(!Directory.Exists(folder)) throw new DirectoryNotFoundException("目的地資料夾已不存在。");
+            if(!Eligible(source)) throw new IOException(L.T("s001"));
+            if(!Directory.Exists(folder)) throw new DirectoryNotFoundException(L.T("s002"));
             string target=Path.Combine(folder,Path.GetFileName(source));
-            if(SamePath(source,target)) throw new IOException("目的地不能是原桌面資料夾。");
+            if(SamePath(source,target)) throw new IOException(L.T("s003"));
+            long len=new FileInfo(source).Length;
             string backup=null;
             if(Exists(target)) {
                 if(choice==Choice.Cancel) return null;
+                if(File.Exists(target)&&SameFile(source,target))throw new IOException(L.T("s003"));
                 if(choice==Choice.KeepBoth) target=UniqueName(target);
                 else {
                     if(!File.Exists(target) || Directory.Exists(target) || (File.GetAttributes(target)&FileAttributes.ReparsePoint)!=0)
-                        throw new IOException("不能取代資料夾或連結；請選擇保留兩個。");
+                        throw new IOException(L.T("s004"));
                     backup=Path.Combine(folder,".quickfiling-undo-"+Guid.NewGuid().ToString("N")+".tmp");
                     File.Move(target,backup);
                 }
             }
-            long len=new FileInfo(source).Length;
             try {
                 File.Move(source,target);
                 if(File.Exists(source)||!File.Exists(target)||new FileInfo(target).Length!=len)
-                    throw new IOException("移動後核對未通過，請先檢查原檔與目的地。");
+                    throw new IOException(L.T("s005"));
                 return new MoveRecord(source,target,backup);
             } catch(Exception ex) {
                 if(backup!=null && File.Exists(backup)) {
@@ -73,25 +143,25 @@ namespace QuickFiling {
                         catch { }
                     }
                 }
-                throw new IOException(ex.Message+(backup!=null?"\n原有同名檔案的備份仍在：\n"+backup:""),ex);
+                throw new IOException(ex.Message+(backup!=null?L.T("s006")+backup:""),ex);
             }
         }
         public static void Undo(MoveRecord r) {
             if(r==null) return;
-            if(Exists(r.Source)) throw new IOException("桌面已存在同名檔案；不覆蓋，請先處理再復原。");
-            if(!File.Exists(r.Destination)) throw new IOException("目的地檔案已不在原位置。");
+            if(Exists(r.Source)) throw new IOException(L.T("s007"));
+            if(!File.Exists(r.Destination)) throw new IOException(L.T("s008"));
             var info=new FileInfo(r.Destination);
             if(info.Length!=r.Length || info.LastWriteTimeUtc!=r.WriteTime)
-                throw new IOException("目的地檔案已變更，為避免搬錯，不自動復原。");
-            if(r.Backup!=null && !File.Exists(r.Backup)) throw new IOException("取代前的備份已不存在，不能完整復原。");
+                throw new IOException(L.T("s009"));
+            if(r.Backup!=null && !File.Exists(r.Backup)) throw new IOException(L.T("s010"));
             File.Move(r.Destination,r.Source);
-            if(File.Exists(r.Destination)||!File.Exists(r.Source)) throw new IOException("復原後核對未通過，請檢查兩處檔案。");
+            if(File.Exists(r.Destination)||!File.Exists(r.Source)) throw new IOException(L.T("s011"));
             if(r.Backup!=null) {
                 try { File.Move(r.Backup,r.Destination); }
                 catch(Exception ex) {
                     try { if(!Exists(r.Destination) && File.Exists(r.Source)) File.Move(r.Source,r.Destination); }
                     catch { }
-                    throw new IOException("原有同名檔案的備份未能復原：\n"+r.Backup+"\n"+ex.Message,ex);
+                    throw new IOException(L.T("s012")+r.Backup+"\n"+ex.Message,ex);
                 }
             }
         }
@@ -101,10 +171,9 @@ namespace QuickFiling {
         public static string FinalizeUndo(MoveRecord r) {
             if(r==null || r.Backup==null || !File.Exists(r.Backup)) return null;
             try {
-                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(r.Backup,UIOption.OnlyErrorDialogs,RecycleOption.SendToRecycleBin,UICancelOption.ThrowException);
-                if(!File.Exists(r.Backup)) return null;
+                if(Recycler.Recycle(r.Backup,IntPtr.Zero,true)&&!File.Exists(r.Backup))return null;
             } catch { }
-            return "取代前的備份保留於："+r.Backup;
+            return L.T("s013")+r.Backup;
         }
     }
     // Windows Shell IFileOperation: ask specifically for recycling, never permanent removal.
@@ -167,9 +236,14 @@ namespace QuickFiling {
         [System.Runtime.InteropServices.DllImport("shell32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,PreserveSig=true)]
         static extern int SHCreateItemFromParsingName(string path,IntPtr bc,ref Guid iid,out IntPtr item);
         static void Check(int hr){if(hr<0)System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);}
-        public static bool Recycle(string source,IntPtr owner) {
-            if(!Moves.Eligible(source))throw new IOException("只能移動目前選取的一般檔案至資源回收筒。");
-            if(new DriveInfo(Path.GetPathRoot(source)).DriveType!=DriveType.Fixed)throw new IOException("僅支援本機固定磁碟的資源回收筒。");
+        public static bool Recycle(string source,IntPtr owner,bool internalBackup=false) {
+            bool allowed=Moves.Eligible(source);
+            if(internalBackup){
+                var name=Path.GetFileName(source);
+                allowed=System.Text.RegularExpressions.Regex.IsMatch(name,@"^\.quickfiling-undo-[a-f0-9]{32}\.tmp$") && File.Exists(source) && (File.GetAttributes(source)&(FileAttributes.Directory|FileAttributes.ReparsePoint))==0;
+            }
+            if(!allowed)throw new IOException(L.T("s014"));
+            if(new DriveInfo(Path.GetPathRoot(source)).DriveType!=DriveType.Fixed)throw new IOException(L.T("s015"));
             Guid iid=new Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE");
             IntPtr item=IntPtr.Zero,sinkPtr=IntPtr.Zero;object raw=null;
             var sink=new RecycleSink();
@@ -185,8 +259,8 @@ namespace QuickFiling {
                 Check(op.DeleteItem(item,sinkPtr));int perform=op.PerformOperations();if(perform<0)throw new IOException("Shell perform=0x"+perform.ToString("X")+" flags=0x"+sink.PreFlags.ToString("X")+" result=0x"+sink.Result.ToString("X"));bool aborted;Check(op.GetAnyOperationsAborted(out aborted));
                 if(sink.Recycled && !File.Exists(source))return true;
                 if(aborted && File.Exists(source))return false;
-                if(File.Exists(source))throw new IOException("Windows 未能確認資源回收筒操作，檔案仍保留。");
-                throw new IOException("Windows 未回傳資源回收筒項目的確認，請先檢查資源回收筒。");
+                if(File.Exists(source))throw new IOException(L.T("s016"));
+                throw new IOException(L.T("s017"));
             }finally{
                 if(raw!=null)System.Runtime.InteropServices.Marshal.FinalReleaseComObject(raw);
                 if(sinkPtr!=IntPtr.Zero)System.Runtime.InteropServices.Marshal.Release(sinkPtr);
@@ -196,6 +270,18 @@ namespace QuickFiling {
         }
     }
 
+    static class AtomicSettings {
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+        static extern bool MoveFileEx(string existing,string replacement,uint flags);
+        public static void Replace(string temp,string target){
+            for(int attempt=0;attempt<5;attempt++){
+                if(MoveFileEx(temp,target,0x1|0x8))return;
+                int err=Marshal.GetLastWin32Error();
+                if(attempt==4||!File.Exists(temp)||(err!=5&&err!=32&&err!=33))throw new System.ComponentModel.Win32Exception(err);
+                System.Threading.Thread.Sleep(100);
+            }
+        }
+    }
     sealed class Destinations {
         readonly string file;
         public readonly List<string> Paths=new List<string>();
@@ -224,24 +310,82 @@ namespace QuickFiling {
             string temp=Path.Combine(folder,".dest-"+Guid.NewGuid().ToString("N")+".tmp");
             try {
                 File.WriteAllLines(temp,Paths,new UTF8Encoding(false));
-                if(File.Exists(file)) File.Replace(temp,file,null); else File.Move(temp,file);
+                AtomicSettings.Replace(temp,file);
             } finally { if(File.Exists(temp)) File.Delete(temp); }
         }
     }
+
+    static class SourcePreference {
+        public static string Load(string settings,string fallback) {
+            try { if(File.Exists(settings)){string p=File.ReadAllText(settings,Encoding.UTF8).Trim();if(Path.IsPathRooted(p))return Path.GetFullPath(p);} }catch{}
+            return fallback;
+        }
+        public static void Save(string settings,string folder) {
+            Directory.CreateDirectory(Path.GetDirectoryName(settings));string temp=settings+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try {File.WriteAllText(temp,folder,new UTF8Encoding(false));AtomicSettings.Replace(temp,settings);}
+            finally {if(File.Exists(temp))File.Delete(temp);}
+        }
+    }
+    static class FileIcons {
+        [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
+        struct ShellInfo {
+            public IntPtr Icon;public int Index;public uint Attributes;
+            [MarshalAs(UnmanagedType.ByValTStr,SizeConst=260)] public string DisplayName;
+            [MarshalAs(UnmanagedType.ByValTStr,SizeConst=80)] public string TypeName;
+        }
+        [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern IntPtr SHGetFileInfo(string path,uint attrs,out ShellInfo info,uint size,uint flags);
+        [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
+        public static Bitmap Get(string path){
+            string ext=Path.GetExtension(path).ToLowerInvariant();
+            try {
+                bool associated=false;
+                if(ext.Length>0)using(var key=Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(ext)){associated=key!=null&&!String.IsNullOrWhiteSpace(key.GetValue(null) as string);}
+                if(!associated)return Fallback(ext);
+                ShellInfo info; IntPtr result=SHGetFileInfo(ext,0x80,out info,(uint)Marshal.SizeOf(typeof(ShellInfo)),0x100|0x10);
+                if(result!=IntPtr.Zero&&info.Icon!=IntPtr.Zero){
+                    try{using(var icon=(Icon)Icon.FromHandle(info.Icon).Clone())return icon.ToBitmap();}
+                    finally{DestroyIcon(info.Icon);}
+                }
+            }catch{}
+            return Fallback(ext);
+        }
+        public static Bitmap Fallback(string ext){
+            var bmp=new Bitmap(40,40);
+            string tag=ext.TrimStart('.').ToUpperInvariant();
+            Color shade=Color.FromArgb(108,117,132);
+            if(new[]{".doc",".docx",".rtf"}.Contains(ext)){shade=Color.FromArgb(42,91,169);tag="DOC";}
+            else if(new[]{".xlsx",".xls",".csv"}.Contains(ext)){shade=Color.FromArgb(36,128,76);tag="XLS";}
+            else if(new[]{".ppt",".pptx"}.Contains(ext)){shade=Color.FromArgb(186,74,37);tag="PPT";}
+            else if(ext==".pdf"){shade=Color.FromArgb(184,47,51);tag="PDF";}
+            else if(new[]{".png",".jpg",".jpeg",".webp",".gif",".bmp"}.Contains(ext)){shade=Color.FromArgb(96,79,177);tag="IMG";}
+            else if(new[]{".zip",".7z",".rar"}.Contains(ext)){shade=Color.FromArgb(157,112,32);tag="ZIP";}
+            else if(ext=="files")tag="...";
+            else if(tag.Length==0)tag="FILE";
+            if(tag.Length>4)tag=tag.Substring(0,4);
+            using(var g=Graphics.FromImage(bmp)){
+                g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using(var brush=new SolidBrush(shade))g.FillPolygon(brush,new[]{new Point(5,2),new Point(26,2),new Point(35,11),new Point(35,38),new Point(5,38)});
+                using(var brush=new SolidBrush(Color.FromArgb(130,Color.White)))g.FillPolygon(brush,new[]{new Point(26,2),new Point(26,11),new Point(35,11)});
+                using(var font=new Font("Segoe UI",8,FontStyle.Bold))TextRenderer.DrawText(g,tag,font,new Rectangle(3,15,34,17),Color.White,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding);
+            }
+            return bmp;
+        }
+    }
+
     sealed class CollisionDialog : Form {
         public Choice Selected=Choice.Cancel;
         readonly ToolTip tips=new ToolTip();
         public readonly string SourceDetails, TargetDetails;
         public CollisionDialog(string src,string target) {
-            Text="同名檔案";StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.FixedDialog;
+            Text=L.T("s018");StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.FixedDialog;
             MaximizeBox=false;MinimizeBox=false;ShowInTaskbar=false;ClientSize=new Size(764,340);Font=new Font("Microsoft JhengHei",10);BackColor=Color.FromArgb(250,248,241);
-            var heading=new Label{Text="目的地已有同名檔案",Font=new Font("Microsoft JhengHei",15,FontStyle.Bold),Location=new Point(18,15),Size=new Size(728,31)};
+            var heading=new Label{Text=L.T("s019"),Font=new Font("Microsoft JhengHei",15,FontStyle.Bold),Location=new Point(18,15),Size=new Size(728,31)};
             var desc=new Label{Text=Path.GetFileName(src),Font=new Font(Font,FontStyle.Bold),Location=new Point(18,49),Size=new Size(728,28),AutoEllipsis=true};
             SourceDetails=Describe(src);TargetDetails=Describe(target);
-            Card("來源檔案（桌面）",src,SourceDetails,18,84);
-            Card("目的地（原有檔案）",target,TargetDetails,390,84);
+            Card(L.T("s020"),src,SourceDetails,18,84);
+            Card(L.T("s021"),target,TargetDetails,390,84);
             var flow=new FlowLayoutPanel{Location=new Point(18,280),Size=new Size(728,52),FlowDirection=FlowDirection.LeftToRight};
-            var replace=Make(flow,"取代",Choice.Replace);Make(flow,"保留兩個",Choice.KeepBoth);var cancel=Make(flow,"取消",Choice.Cancel);
+            var replace=Make(flow,L.T("s022"),Choice.Replace);Make(flow,L.T("s023"),Choice.KeepBoth);var cancel=Make(flow,L.T("s024"),Choice.Cancel);
             try {replace.Enabled=File.Exists(target)&&!Directory.Exists(target)&&(File.GetAttributes(target)&FileAttributes.ReparsePoint)==0;}catch{replace.Enabled=false;}
             CancelButton=cancel;AcceptButton=cancel;Shown+=delegate{cancel.Focus();};Controls.Add(heading);Controls.Add(desc);Controls.Add(flow);
         }
@@ -253,10 +397,10 @@ namespace QuickFiling {
         }
         public static string Describe(string path) {
             try {
-                if(Directory.Exists(path))return "最後修改："+Directory.GetLastWriteTime(path).ToString("yyyy/MM/dd HH:mm:ss")+"\n檔案大小：不適用（資料夾）";
-                var f=new FileInfo(path);if(!f.Exists)return "最後修改：無法取得\n檔案大小：無法取得";
-                return "最後修改："+f.LastWriteTime.ToString("yyyy/MM/dd HH:mm:ss")+"\n檔案大小："+Human(f.Length)+(f.Length>=1024?"（"+f.Length.ToString("N0")+" bytes）":"");
-            }catch{return "最後修改：無法取得\n檔案大小：無法取得";}
+                if(Directory.Exists(path))return L.T("s025")+Directory.GetLastWriteTime(path).ToString("yyyy/MM/dd HH:mm:ss")+L.T("s026");
+                var f=new FileInfo(path);if(!f.Exists)return L.T("s027");
+                return L.T("s025")+f.LastWriteTime.ToString("yyyy/MM/dd HH:mm:ss")+L.T("s028")+Human(f.Length)+(f.Length>=1024?"（"+f.Length.ToString("N0")+" bytes）":"");
+            }catch{return L.T("s027");}
         }
         void Card(string title,string path,string info,int x,int y) {
             var panel=new Panel{Location=new Point(x,y),Size=new Size(354,184),BackColor=Color.White,BorderStyle=BorderStyle.FixedSingle};
@@ -276,24 +420,24 @@ namespace QuickFiling {
         readonly TextBox pathBox = new TextBox();
         readonly Label error = new Label();
         public string SelectedPath { get; private set; }
-        public PathDialog(bool hasFile) {
-            Text="選擇目的地資料夾"; StartPosition=FormStartPosition.CenterParent; FormBorderStyle=FormBorderStyle.FixedDialog;
+        public PathDialog(bool hasFile,bool source=false,string initial=null) {
+            Text=source?L.T("s029"):L.T("s030"); StartPosition=FormStartPosition.CenterParent; FormBorderStyle=FormBorderStyle.FixedDialog;
             ClientSize=new Size(710,190); Font=new Font("Microsoft JhengHei",10F); MaximizeBox=false; MinimizeBox=false; ShowInTaskbar=false;
-            var title=new Label { Text=hasFile?"貼上資料夾完整路徑，確定後立即移動目前檔案並記住按鈕。":"貼上資料夾完整路徑，確定後記住目的地按鈕。", Location=new Point(16,15), Size=new Size(675,32) };
-            var label=new Label { Text="完整路徑", Location=new Point(16,53), AutoSize=true };
-            pathBox.Location=new Point(16,76); pathBox.Size=new Size(560,28); pathBox.Font=new Font("Microsoft JhengHei",11F);
-            var browse=new Button { Text="瀏覽...", Location=new Point(586,74), Size=new Size(106,32) };
+            var title=new Label { Text=source?L.T("s031"):hasFile?L.T("s032"):L.T("s033"), Location=new Point(16,15), Size=new Size(675,32) };
+            var label=new Label { Text=L.T("s034"), Location=new Point(16,53), AutoSize=true };
+            pathBox.Location=new Point(16,76); pathBox.Size=new Size(560,28); pathBox.Font=new Font("Microsoft JhengHei",11F);pathBox.Text=initial??"";
+            var browse=new Button { Text=L.T("s035"), Location=new Point(586,74), Size=new Size(106,32) };
             browse.Click+=delegate {
                 using(var d=new FolderBrowserDialog()){
-                    d.Description="選擇目的地資料夾"; d.ShowNewFolderButton=true;
+                    d.Description=source?L.T("s029"):L.T("s030"); d.ShowNewFolderButton=!source;
                     string current; if(TryPath(pathBox.Text,out current))d.SelectedPath=current;
                     if(d.ShowDialog(this)==DialogResult.OK){pathBox.Text=d.SelectedPath;error.Text="";}
                 }
             };
             error.Location=new Point(16,111); error.Size=new Size(680,25); error.ForeColor=Color.Firebrick;
-            var ok=new Button { Text=hasFile?"選擇並移動":"確定", Location=new Point(457,145), Size=new Size(125,32), BackColor=Color.FromArgb(255,220,102), FlatStyle=FlatStyle.Flat };
-            ok.Click+=delegate { string p;if(TryPath(pathBox.Text,out p)){SelectedPath=p;DialogResult=DialogResult.OK;Close();}else{error.Text="請輸入存在的完整資料夾路徑，不可為檔案或相對路徑。";pathBox.Focus();} };
-            var cancel=new Button { Text="取消", Location=new Point(587,145), Size=new Size(105,32), DialogResult=DialogResult.Cancel };
+            var ok=new Button { Text=source?L.T("s036"):hasFile?L.T("s037"):L.T("s038"), Location=new Point(457,145), Size=new Size(125,32), BackColor=Color.FromArgb(255,220,102), FlatStyle=FlatStyle.Flat };
+            ok.Click+=delegate { string p;if(TryPath(pathBox.Text,out p)){SelectedPath=p;DialogResult=DialogResult.OK;Close();}else{error.Text=L.T("s039");pathBox.Focus();} };
+            var cancel=new Button { Text=L.T("s024"), Location=new Point(587,145), Size=new Size(105,32), DialogResult=DialogResult.Cancel };
             AcceptButton=ok; CancelButton=cancel;
             Controls.AddRange(new Control[]{title,label,pathBox,browse,error,ok,cancel}); Shown+=delegate { pathBox.Focus(); };
         }
@@ -315,48 +459,56 @@ namespace QuickFiling {
         readonly ListBox list=new ListBox();
         public List<string> Result=new List<string>();
         public ManageDialog(IEnumerable<string> paths) {
-            Text="管理常用目的地";StartPosition=FormStartPosition.CenterParent;ClientSize=new Size(700,350);MinimizeBox=false;MaximizeBox=false;
+            Text=L.T("s040");StartPosition=FormStartPosition.CenterParent;ClientSize=new Size(700,350);MinimizeBox=false;MaximizeBox=false;
             Font=new Font("Microsoft JhengHei",10);
             list.Location=new Point(12,12);list.Size=new Size(675,245);list.HorizontalScrollbar=true;
             list.Items.AddRange(paths.Cast<object>().ToArray());Controls.Add(list);
             var bar=new FlowLayoutPanel{Location=new Point(12,272),Size=new Size(680,45)};
-            Add(bar,"往上",delegate{Shift(-1);});Add(bar,"往下",delegate{Shift(1);});
-            Add(bar,"移除按鈕",delegate{int i=list.SelectedIndex;if(i>=0){list.Items.RemoveAt(i);if(list.Items.Count>0)list.SelectedIndex=Math.Min(i,list.Items.Count-1);}});
-            Add(bar,"儲存",delegate{Result=list.Items.Cast<string>().ToList();DialogResult=DialogResult.OK;Close();});
-            var cancel=Add(bar,"取消",delegate{DialogResult=DialogResult.Cancel;Close();});CancelButton=cancel;Controls.Add(bar);
+            Add(bar,L.T("s041"),delegate{Shift(-1);});Add(bar,L.T("s042"),delegate{Shift(1);});
+            Add(bar,L.T("s043"),delegate{int i=list.SelectedIndex;if(i>=0){list.Items.RemoveAt(i);if(list.Items.Count>0)list.SelectedIndex=Math.Min(i,list.Items.Count-1);}});
+            Add(bar,L.T("s044"),delegate{Result=list.Items.Cast<string>().ToList();DialogResult=DialogResult.OK;Close();});
+            var cancel=Add(bar,L.T("s024"),delegate{DialogResult=DialogResult.Cancel;Close();});CancelButton=cancel;Controls.Add(bar);
         }
         Button Add(FlowLayoutPanel bar,string t,EventHandler h){var b=new Button{Text=t,Width=120,Height=34};b.Click+=h;bar.Controls.Add(b);return b;}
         void Shift(int d){int i=list.SelectedIndex,j=i+d;if(i<0||j<0||j>=list.Items.Count)return;object o=list.Items[i];list.Items.RemoveAt(i);list.Items.Insert(j,o);list.SelectedIndex=j;}
     }
     sealed class SortForm : Form {
-        readonly string desktop; readonly Destinations destinations;
+        string desktop; readonly string defaultDesktop, sourceSetting; readonly Destinations destinations;
         readonly ListView files=new ListView(); readonly FlowLayoutPanel targetButtons=new FlowLayoutPanel();
-        readonly Label selectedName=new Label(),selectedInfo=new Label(),counter=new Label(),status=new Label(),empty=new Label();
-        readonly Button open,delete,skip,undo,browse,manage,refresh;
+        readonly Label selectedName=new Label(),selectedInfo=new Label(),counter=new Label(),status=new Label(),empty=new Label(), title=new Label(),sourceLabel=new Label();
+        readonly PictureBox typeIcon=new PictureBox(); string iconKey;
+        readonly Button open,delete,skip,undo,browse,manage,refresh,changeSource,resetSource;
         readonly ToolTip tips=new ToolTip();
         readonly Color ink=Color.FromArgb(43,43,47),yellow=Color.FromArgb(255,220,102),paper=Color.FromArgb(250,248,241);
-        MoveRecord last; bool moving, testMode;
+        readonly List<MoveRecord> last=new List<MoveRecord>(); bool moving, testMode;
         public SortForm(string desktop,string config,bool testMode) {
-            this.desktop=desktop;this.testMode=testMode;destinations=new Destinations(config);
+            defaultDesktop=desktop; sourceSetting=Path.Combine(Path.GetDirectoryName(config),"source.txt"); this.desktop=SourcePreference.Load(sourceSetting,desktop);this.testMode=testMode;destinations=new Destinations(config);
             Text="QuickFiling";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);Font=new Font("Microsoft JhengHei",10F);
             BackColor=paper;ForeColor=ink;StartPosition=FormStartPosition.CenterScreen;Size=new Size(1000,670);
-            MinimumSize=new Size(780,510);AutoScaleMode=AutoScaleMode.Dpi;
+            MinimumSize=new Size(890,510);AutoScaleMode=AutoScaleMode.Dpi;
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(16),ColumnCount=1,RowCount=3,BackColor=paper};
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute,62));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,44));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute,86));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,44));
             Controls.Add(root);
-            var header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=new Padding(0)};
-            header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,70));header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,30));
-            var title=new Label{Text="QuickFiling  ｜  桌面檔案快速分流",Dock=DockStyle.Fill,Font=new Font("Microsoft JhengHei",18,FontStyle.Bold),TextAlign=ContentAlignment.MiddleLeft};
+            var header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,Margin=new Padding(0)};
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,65));header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,35));
+            header.RowStyles.Add(new RowStyle(SizeType.Absolute,40));header.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            title.Dock=DockStyle.Fill;title.Font=new Font("Microsoft JhengHei",18,FontStyle.Bold);title.TextAlign=ContentAlignment.MiddleLeft;title.AutoEllipsis=true;
             counter.Dock=DockStyle.Fill;counter.TextAlign=ContentAlignment.MiddleRight;counter.Font=new Font(Font,FontStyle.Bold);
-            header.Controls.Add(title,0,0);header.Controls.Add(counter,1,0);root.Controls.Add(header,0,0);
+            header.Controls.Add(title,0,0);header.Controls.Add(counter,1,0);
+            sourceLabel.Dock=DockStyle.Fill;sourceLabel.TextAlign=ContentAlignment.MiddleLeft;sourceLabel.AutoEllipsis=true;
+            header.Controls.Add(sourceLabel,0,1);
+            var sourceBar=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false,FlowDirection=FlowDirection.RightToLeft,Margin=new Padding(0)};
+            resetSource=Btn(L.T("s045"),95,false); resetSource.Click+=delegate{ChangeSource(defaultDesktop);};sourceBar.Controls.Add(resetSource);
+            changeSource=Btn(L.T("s046"),125,false);changeSource.Click+=delegate{using(var d=new PathDialog(false,true,desktop)){if(d.ShowDialog(this)==DialogResult.OK)ChangeSource(d.SelectedPath);}};sourceBar.Controls.Add(changeSource);
+            header.Controls.Add(sourceBar,1,1);root.Controls.Add(header,0,0);UpdateSourceHeader();
             var main=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=new Padding(0)};
             main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,44));main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,56));
             var left=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=new Padding(0,0,12,0)};
             left.RowStyles.Add(new RowStyle(SizeType.Absolute,32));left.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-            var listTitle=new Label{Text="桌面檔案",Dock=DockStyle.Fill,Font=new Font(Font,FontStyle.Bold),TextAlign=ContentAlignment.MiddleLeft};
+            var listTitle=new Label{Text=L.T("s047"),Dock=DockStyle.Fill,Font=new Font(Font,FontStyle.Bold),TextAlign=ContentAlignment.MiddleLeft};
             left.Controls.Add(listTitle,0,0);
-            files.Dock=DockStyle.Fill;files.View=View.Details;files.FullRowSelect=true;files.HideSelection=false;files.MultiSelect=false;files.GridLines=false;
-            files.Columns.Add("檔名",260);files.Columns.Add("大小",86);
+            files.Dock=DockStyle.Fill;files.View=View.Details;files.FullRowSelect=true;files.HideSelection=false;files.MultiSelect=true;files.GridLines=false;
+            files.Columns.Add(L.T("s048"),260);files.Columns.Add(L.T("s049"),86);
             files.OwnerDraw=true;
             files.DrawColumnHeader+=delegate(object sender,DrawListViewColumnHeaderEventArgs e){e.DrawDefault=true;};
             files.DrawItem+=delegate(object sender,DrawListViewItemEventArgs e){if(files.View!=View.Details)e.DrawDefault=true;};
@@ -371,52 +523,86 @@ files.SelectedIndexChanged+=delegate{UpdateSelected();};
             files.DoubleClick+=delegate{OpenSelected();};
             left.Controls.Add(files,0,1);main.Controls.Add(left,0,0);
             var right=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=5,Margin=new Padding(0)};
-            right.RowStyles.Add(new RowStyle(SizeType.Absolute,92));right.RowStyles.Add(new RowStyle(SizeType.Absolute,55));right.RowStyles.Add(new RowStyle(SizeType.Absolute,49));right.RowStyles.Add(new RowStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.Absolute,53));
-            selectedName.Dock=DockStyle.Fill;selectedName.TextAlign=ContentAlignment.MiddleLeft;selectedName.Font=new Font("Microsoft JhengHei",15,FontStyle.Bold);selectedName.BackColor=Color.White;selectedName.Padding=new Padding(12,0,8,0);selectedName.AutoEllipsis=true;
-            selectedInfo.Dock=DockStyle.Fill;selectedInfo.Padding=new Padding(12,0,8,0);selectedInfo.TextAlign=ContentAlignment.MiddleLeft;selectedInfo.BackColor=Color.White;
-            right.Controls.Add(selectedName,0,0);right.Controls.Add(selectedInfo,0,1);
+            right.RowStyles.Add(new RowStyle(SizeType.Absolute,42));right.RowStyles.Add(new RowStyle(SizeType.Absolute,36));right.RowStyles.Add(new RowStyle(SizeType.Absolute,49));right.RowStyles.Add(new RowStyle(SizeType.Percent,100));right.RowStyles.Add(new RowStyle(SizeType.Absolute,53));
+            selectedName.Dock=DockStyle.Fill;selectedName.TextAlign=ContentAlignment.MiddleLeft;selectedName.Font=new Font("Microsoft JhengHei",13,FontStyle.Bold);selectedName.BackColor=Color.White;selectedName.Padding=new Padding(2,0,8,0);selectedName.AutoEllipsis=true;
+            selectedInfo.Dock=DockStyle.Fill;selectedInfo.Padding=new Padding(50,0,8,0);selectedInfo.TextAlign=ContentAlignment.MiddleLeft;selectedInfo.AutoEllipsis=true;selectedInfo.BackColor=Color.White;
+            var namePanel=new TableLayoutPanel{Dock=DockStyle.Fill,BackColor=Color.White,Margin=new Padding(0),ColumnCount=2,RowCount=1};
+            namePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,50));namePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+            typeIcon.Dock=DockStyle.Fill;typeIcon.Margin=new Padding(4,0,4,0);typeIcon.SizeMode=PictureBoxSizeMode.CenterImage;
+            namePanel.Controls.Add(typeIcon,0,0);namePanel.Controls.Add(selectedName,1,0);
+            right.Controls.Add(namePanel,0,0);right.Controls.Add(selectedInfo,0,1);
             var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false,Margin=new Padding(0,4,0,0)};
-            open=Btn("Open",83,false);open.Click+=delegate{OpenSelected();};actions.Controls.Add(open);
-            delete=Btn("Delete",83,false);delete.BackColor=Color.FromArgb(253,226,219);delete.Click+=delegate{DeleteSelected();};tips.SetToolTip(delete,"移到 Windows 資源回收筒");actions.Controls.Add(delete);
-            skip=Btn("Skip",83,false);skip.Click+=delegate{Skip();};actions.Controls.Add(skip);
-            undo=Btn("Undo",83,false);undo.Click+=delegate{Undo();};actions.Controls.Add(undo);
+            open=Btn(L.T("s050"),83,false);open.Click+=delegate{OpenSelected();};actions.Controls.Add(open);
+            skip=Btn(L.T("s051"),83,false);skip.Click+=delegate{Skip();};actions.Controls.Add(skip);
+            delete=Btn(L.T("s052"),83,false);delete.BackColor=Color.FromArgb(253,226,219);delete.Click+=delegate{DeleteSelected();};tips.SetToolTip(delete,L.T("s053"));actions.Controls.Add(delete);
+            undo=Btn(L.T("s054"),83,false);undo.Click+=delegate{Undo();};actions.Controls.Add(undo);
             right.Controls.Add(actions,0,2);
             targetButtons.Dock=DockStyle.Fill;targetButtons.AutoScroll=true;targetButtons.WrapContents=true;targetButtons.Margin=new Padding(0,7,0,4);
-            empty.Text="還沒有常用目的地。\n按 Browse... 選資料夾，會直接移動目前檔案，並新增按鈕。";empty.Size=new Size(440,66);empty.ForeColor=Color.DimGray;
+            empty.Text=L.T("s055");empty.Size=new Size(440,66);empty.ForeColor=Color.DimGray;
             right.Controls.Add(targetButtons,0,3);
             var tools=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false,Padding=new Padding(0,4,0,0)};
-            browse=Btn("Browse...",122,true);browse.Click+=delegate{Browse();};tools.Controls.Add(browse);
-            manage=Btn("管理按鈕",108,false);manage.Click+=delegate{Manage();};tools.Controls.Add(manage);
-            refresh=Btn("重新整理",108,false);refresh.Click+=delegate{LoadFiles(SelectedPath);SetStatus("已重新掃描桌面。");};tools.Controls.Add(refresh);
+            browse=Btn(L.T("s056"),122,true);browse.Click+=delegate{Browse();};tools.Controls.Add(browse);
+            manage=Btn(L.T("s057"),108,false);manage.Click+=delegate{Manage();};tools.Controls.Add(manage);
+            refresh=Btn(L.T("s058"),108,false);refresh.Click+=delegate{if(LoadFiles(SelectedPath))SetStatus(L.T("s059"));};tools.Controls.Add(refresh);
             right.Controls.Add(tools,0,4);main.Controls.Add(right,1,0);root.Controls.Add(main,0,1);
-            status.Dock=DockStyle.Fill;status.TextAlign=ContentAlignment.MiddleLeft;status.AutoEllipsis=true;status.Text="目的地按鈕或 1–9：移動選取檔案。";
+            status.Dock=DockStyle.Fill;status.TextAlign=ContentAlignment.MiddleLeft;status.AutoEllipsis=true;status.Text=L.T("s060");
             root.Controls.Add(status,0,2);
             LoadFiles(null);RenderDestinations();UpdateSelected();
-            FormClosing+=delegate{string warning=Moves.FinalizeUndo(last);if(warning!=null&&!testMode)MessageBox.Show(this,warning,"備份保留");};
+            FormClosing+=delegate{string warning=FinalizeBatch();if(warning!=null&&!testMode)MessageBox.Show(this,warning,L.T("s061"));};
         }
         Button Btn(string text,int width,bool accent) {
-            var b=new Button{Text=text,Width=width,Height=36,FlatStyle=FlatStyle.Flat,BackColor=accent?yellow:Color.White,ForeColor=ink,Margin=new Padding(0,4,8,4)};
-            b.FlatAppearance.BorderColor=Color.FromArgb(199,191,167);return b;
+            var b=new Button{Text=text,Width=Math.Max(width,TextRenderer.MeasureText(text,Font).Width+16),Height=36,AutoEllipsis=true,FlatStyle=FlatStyle.Flat,BackColor=accent?yellow:Color.White,ForeColor=ink,Margin=new Padding(0,4,8,4)};
+            b.FlatAppearance.BorderColor=Color.FromArgb(199,191,167);tips.SetToolTip(b,text);return b;
         }
         string SelectedPath { get { return files.SelectedItems.Count==1 ? (string)files.SelectedItems[0].Tag : null; } }
+        string[] SelectedPaths {get{return files.SelectedItems.Cast<ListViewItem>().Select(x=>(string)x.Tag).ToArray();}}
+        void UpdateSourceHeader(){
+            string name=Path.GetFileName(desktop.TrimEnd('\\','/')); if(String.IsNullOrEmpty(name))name=desktop;
+            title.Text="QuickFiling  ｜  "+(Moves.SamePath(defaultDesktop,desktop)?L.T("s045"):name);
+            sourceLabel.Text=L.T("s062")+desktop; tips.SetToolTip(sourceLabel,desktop);tips.SetToolTip(title,desktop);
+        }
+        void ChangeSource(string path){
+            if(moving)return;
+            try {
+                string validated;if(!PathDialog.TryPath(path,out validated))throw new IOException(L.T("s063"));
+                Moves.Files(validated); // Validate access before changing remembered location.
+                SourcePreference.Save(sourceSetting,validated);
+                desktop=validated;UpdateSourceHeader();if(LoadFiles(null))SetStatus(L.T("s064")+desktop);
+            }catch(Exception ex){Fail(ex.Message);}
+        }
+        string FinalizeBatch(){
+            var warnings=new List<string>();
+            foreach(var record in last){string warning=Moves.FinalizeUndo(record);if(warning!=null)warnings.Add(warning);}
+            last.Clear();return warnings.Count==0?null:String.Join("\n",warnings);
+        }
+        void SetFileIcon(string path,int count){
+            string key=count==0?"none":count==1?Path.GetExtension(path).ToLowerInvariant():"multiple";if(iconKey==key)return;iconKey=key;
+            var previous=typeIcon.Image;
+            typeIcon.Image=count==0?null:(count==1?FileIcons.Get(path):FileIcons.Fallback("files"));
+            if(previous!=null)previous.Dispose();
+        }
         string SizeText(long b){if(b<1024)return b+" B";if(b<1048576)return (b/1024.0).ToString("0.0")+" KB";if(b<1073741824)return (b/1048576.0).ToString("0.0")+" MB";return (b/1073741824.0).ToString("0.0")+" GB";}
-        void LoadFiles(string selected) {
+        bool LoadFiles(string selected) {
+            bool loaded=true;
             files.BeginUpdate();try {
-                files.Items.Clear();foreach(var p in Moves.Files(desktop)) {
+                files.Items.Clear();string[] paths;try{paths=Moves.Files(desktop);}catch(Exception ex){SetStatus(L.T("s065")+ex.Message);paths=new string[0];loaded=false;}foreach(var p in paths) {
                     try {var info=new FileInfo(p);var i=new ListViewItem(info.Name);i.SubItems.Add(SizeText(info.Length));i.Tag=p;files.Items.Add(i);}catch{}
                 }
                 int index=0;if(selected!=null){for(int i=0;i<files.Items.Count;i++)if(Moves.SamePath((string)files.Items[i].Tag,selected)){index=i;break;}}
                 SelectIndex(index);
-            } finally {files.EndUpdate();}UpdateSelected();
+            } finally {files.EndUpdate();}UpdateSelected();return loaded;
         }
         void SelectIndex(int i){if(files.Items.Count==0)return;foreach(ListViewItem x in files.SelectedItems.Cast<ListViewItem>().ToArray())x.Selected=false;var next=files.Items[Math.Max(0,Math.Min(i,files.Items.Count-1))];next.Selected=true;next.Focused=true;next.EnsureVisible();}
         void UpdateSelected() {
-            string p=SelectedPath;bool has=p!=null;
-            files.Invalidate();counter.Text=has?(files.SelectedIndices[0]+1)+" / "+files.Items.Count+"  ｜  剩餘 "+files.Items.Count:"剩餘 "+files.Items.Count;
-            if(has){try{var i=new FileInfo(p);selectedName.Text=i.Name;tips.SetToolTip(selectedName,p);selectedInfo.Text=(String.IsNullOrEmpty(i.Extension)?"無副檔名":i.Extension)+"  ｜  "+SizeText(i.Length)+"\n修改："+i.LastWriteTime.ToString("yyyy/MM/dd HH:mm");}catch{selectedName.Text=Path.GetFileName(p);selectedInfo.Text="檔案資訊暫時無法讀取。";}}
-            else{selectedName.Text="沒有選取檔案";selectedInfo.Text="桌面沒有符合條件的檔案，或請重新整理。";}
-            if(open!=null){open.Enabled=has&&!moving;delete.Enabled=has&&!moving;skip.Enabled=has&&!moving;undo.Enabled=last!=null&&!moving;}
+            string[] paths=SelectedPaths;bool has=paths.Length>0;string p=has?paths[0]:null;
+            files.Invalidate();counter.Text=(paths.Length==1?(files.SelectedIndices[0]+1)+" / "+files.Items.Count+"  ｜  ":"")+String.Format(L.T("s066"),files.Items.Count,paths.Length);
+            if(paths.Length==1){try{var i=new FileInfo(p);selectedName.Text=i.Name;tips.SetToolTip(selectedName,p);selectedInfo.Text=(String.IsNullOrEmpty(i.Extension)?L.T("s067"):i.Extension)+"  ｜  "+SizeText(i.Length)+"  ｜  "+L.T("s068")+i.LastWriteTime.ToString("yyyy/MM/dd HH:mm");}catch{selectedName.Text=Path.GetFileName(p);selectedInfo.Text=L.T("s069");}}
+            else if(has){selectedName.Text=String.Format(L.T("s070"),paths.Length);long total=0;foreach(var x in paths)try{total+=new FileInfo(x).Length;}catch{}selectedInfo.Text=L.T("s071")+SizeText(total);tips.SetToolTip(selectedName,String.Join("\n",paths));}
+            else{selectedName.Text=L.T("s072");selectedInfo.Text=L.T("s073");tips.SetToolTip(selectedName,"");}
+            SetFileIcon(p,paths.Length);
+            if(open!=null){open.Enabled=has&&!moving;delete.Enabled=has&&!moving;skip.Enabled=has&&!moving;undo.Enabled=last.Count>0&&!moving;}
             if(browse!=null)browse.Enabled=!moving; if(manage!=null)manage.Enabled=destinations.Paths.Count>0&&!moving;
+            if(changeSource!=null)changeSource.Enabled=!moving;if(resetSource!=null)resetSource.Enabled=!moving;
             foreach(Control b in targetButtons.Controls)if(b is Button)b.Enabled=has&&!moving;
         }
         void RenderDestinations() {
@@ -425,7 +611,7 @@ files.SelectedIndexChanged+=delegate{UpdateSelected();};
             if(destinations.Paths.Count==0)targetButtons.Controls.Add(empty);
             for(int i=0;i<destinations.Paths.Count;i++){
                 string path=destinations.Paths[i];string name=Path.GetFileName(path.TrimEnd('\\','/'));if(String.IsNullOrEmpty(name))name=path;
-                var b=Btn((i<9?(i+1)+"  ·  ":"")+name,208,true);b.Height=54;b.AutoEllipsis=true;b.TextAlign=ContentAlignment.MiddleLeft;b.Padding=new Padding(8,0,0,0);
+                var b=Btn((i<9?(i+1)+"  ·  ":"")+name,208,true);b.Width=208;b.Height=54;b.AutoEllipsis=true;b.TextAlign=ContentAlignment.MiddleLeft;b.Padding=new Padding(8,0,0,0);
                 tips.SetToolTip(b,path);b.Click+=delegate{MoveSelected(path,null);};targetButtons.Controls.Add(b);
             }
             targetButtons.ResumeLayout();UpdateSelected();
@@ -433,66 +619,100 @@ files.SelectedIndexChanged+=delegate{UpdateSelected();};
         void SetStatus(string s){status.Text=s;tips.SetToolTip(status,s);}
         void Fail(string msg){SetStatus(msg);if(!testMode)MessageBox.Show(this,msg,"QuickFiling",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
         void OpenSelected() {
-            var p=SelectedPath;if(p==null)return;
-            try{
-                if(!Moves.Eligible(p))throw new IOException("檔案已不存在或無法讀取。");
-                string ext=Path.GetExtension(p).ToLowerInvariant();
-                string[] runnable={".exe",".com",".msi",".bat",".cmd",".ps1",".vbs",".js",".jse",".wsf",".hta",".scr",".reg",".dll"};
-                if(runnable.Contains(ext) && MessageBox.Show(this,"這是可能執行程式或變更系統的檔案，確定要開啟？\n"+p,"開啟檔案",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
-                Process.Start(new ProcessStartInfo(p){UseShellExecute=true});
-            }catch(Exception ex){Fail("無法開啟："+ex.Message);}
+            foreach(var p in SelectedPaths){
+                try{
+                    if(!Moves.Eligible(p))throw new IOException(L.T("s074"));
+                    string ext=Path.GetExtension(p).ToLowerInvariant();
+                    string[] runnable={".exe",".com",".msi",".bat",".cmd",".ps1",".vbs",".js",".jse",".wsf",".hta",".scr",".reg",".dll"};
+                    if(runnable.Contains(ext) && (testMode || MessageBox.Show(this,L.T("s075")+p,L.T("s076"),MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes))continue;
+                    if(!testMode)Process.Start(new ProcessStartInfo(p){UseShellExecute=true});else testOpened.Add(p);
+                }catch(Exception ex){Fail(L.T("s077")+ex.Message);}
+            }
         }
-        void Skip(){if(files.SelectedIndices.Count==0)return;SelectIndex((files.SelectedIndices[0]+1)%files.Items.Count);SetStatus("已略過，檔案仍留在桌面。");}
+        readonly List<string> testOpened=new List<string>(); bool testConfirmDelete;
+        void Skip(){if(files.SelectedIndices.Count==0)return;SelectIndex((files.SelectedIndices.Cast<int>().Max()+1)%files.Items.Count);SetStatus(L.T("s078"));}
         void Browse() {
-            using(var d=new PathDialog(SelectedPath!=null)){if(d.ShowDialog(this)==DialogResult.OK)AddAndMove(d.SelectedPath,null);}
+            using(var d=new PathDialog(SelectedPaths.Length>0)){if(d.ShowDialog(this)==DialogResult.OK)AddAndMove(d.SelectedPath,null);}
         }
         void AddAndMove(string folder,Choice? decision) {
             try{
-                if(Moves.SamePath(folder,desktop))throw new IOException("不能選原桌面資料夾為目的地。");
-                if(!Directory.Exists(folder))throw new DirectoryNotFoundException("目的地資料夾不存在。");
+                if(Moves.SamePath(folder,desktop))throw new IOException(L.T("s079"));
+                if(!Directory.Exists(folder))throw new DirectoryNotFoundException(L.T("s080"));
                 destinations.Add(folder);RenderDestinations();
-                if(SelectedPath!=null)MoveSelected(folder,decision);else SetStatus("已記住目的地："+folder);
+                if(SelectedPaths.Length>0)MoveSelected(folder,decision);else SetStatus(L.T("s081")+folder);
             }catch(Exception ex){Fail(ex.Message);}
         }
         void Manage() {using(var d=new ManageDialog(destinations.Paths)){if(d.ShowDialog(this)==DialogResult.OK){try{destinations.ReplaceList(d.Result);RenderDestinations();}catch(Exception ex){Fail(ex.Message);}}}}
         void MoveSelected(string folder,Choice? decision) {
-            string src=SelectedPath;if(src==null||moving)return;
+            var selected=SelectedPaths;if(selected.Length==0||moving)return;
             int index=files.SelectedIndices[0];moving=true;UpdateSelected();
+            var done=new List<MoveRecord>();string warning=null;bool failed=false;
             try {
-                if(Moves.SamePath(folder,desktop))throw new IOException("目的地不能是原桌面資料夾。");
-                string target=Path.Combine(folder,Path.GetFileName(src));Choice c=decision??Choice.Cancel;
-                if((File.Exists(target)||Directory.Exists(target))&&!decision.HasValue){using(var dialog=new CollisionDialog(src,target)){dialog.ShowDialog(this);c=dialog.Selected;}}
-                var r=Moves.Move(src,folder,c);if(r==null){SetStatus("已取消移動。");return;}
-                string prior=Moves.FinalizeUndo(last);last=r;
-                files.Items.RemoveAt(index);SelectIndex(index);
-                SetStatus("已移動："+Path.GetFileName(r.Destination)+"  →  "+folder);
-                if(prior!=null)Fail(prior);
-            }catch(Exception ex){Fail("移動未完成："+ex.Message);}
-            finally{moving=false;UpdateSelected();}
+                if(Moves.SamePath(folder,desktop))throw new IOException(L.T("s003"));
+                foreach(var src in selected) {
+                    if(!Moves.SamePath(Path.GetDirectoryName(src),desktop))throw new IOException(L.T("s082"));
+                    string target=Path.Combine(folder,Path.GetFileName(src));Choice c=decision??Choice.Cancel;
+                    if((File.Exists(target)||Directory.Exists(target))&&!decision.HasValue){using(var dialog=new CollisionDialog(src,target)){dialog.ShowDialog(this);c=dialog.Selected;}}
+                    var r=Moves.Move(src,folder,c);
+                    if(r==null){warning=L.T("s083");break;}
+                    if(done.Count==0){var prior=FinalizeBatch();if(prior!=null)Fail(prior);}
+                    done.Add(r);last.Add(r);
+                    foreach(ListViewItem row in files.Items.Cast<ListViewItem>().ToArray())if(Moves.SamePath((string)row.Tag,src))files.Items.Remove(row);
+                }
+            }catch(Exception ex){warning=L.T("s084")+ex.Message;failed=true;}
+            finally{
+                moving=false;
+                if(done.Count==selected.Length)SelectIndex(index);
+                else if(files.SelectedItems.Count==0)SelectIndex(index);
+                SetStatus(String.Format(L.T("s085"),done.Count)+(warning==null?"":"  ｜  "+warning));
+                if(failed&&!testMode)MessageBox.Show(this,warning,"QuickFiling",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                UpdateSelected();
+            }
         }
         void DeleteSelected(){
-            string src=SelectedPath;if(src==null||moving)return;
-            int index=files.SelectedIndices[0];moving=true;UpdateSelected();
+            var selected=SelectedPaths;if(selected.Length==0||moving)return;
+            if(selected.Length>1 && !(testMode?testConfirmDelete:MessageBox.Show(this,String.Format(L.T("s086"),selected.Length),L.T("s087"),MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes))return;
+            int index=files.SelectedIndices[0],done=0;moving=true;UpdateSelected();string warning=null;
             try {
-                if(!Recycler.Recycle(src,Handle)){SetStatus("已取消 Delete，原檔保留。");return;}
-                string prior=Moves.FinalizeUndo(last);last=null;
-                files.Items.RemoveAt(index);SelectIndex(index);SetStatus("已移到資源回收筒："+Path.GetFileName(src)+"；可從資源回收筒還原。");
-                if(prior!=null)Fail(prior);
-            }catch(Exception ex){Fail("Delete 未完成："+ex.Message);}
-            finally{moving=false;UpdateSelected();}
+                foreach(var src in selected){
+                    if(!Moves.SamePath(Path.GetDirectoryName(src),desktop))throw new IOException(L.T("s082"));
+                    if(!Recycler.Recycle(src,Handle)){warning=L.T("s088");break;}
+                    if(done==0){var prior=FinalizeBatch();if(prior!=null)Fail(prior);}
+                    done++;
+                    foreach(ListViewItem row in files.Items.Cast<ListViewItem>().ToArray())if(Moves.SamePath((string)row.Tag,src))files.Items.Remove(row);
+                }
+            }catch(Exception ex){warning=L.T("s089")+ex.Message;}
+            finally{
+                moving=false;if(done==selected.Length||files.SelectedItems.Count==0)SelectIndex(index);
+                SetStatus(String.Format(L.T("s090"),done)+(warning==null?"":"  ｜  "+warning));if(warning!=null)Fail(warning);UpdateSelected();
+            }
         }
-
         void Undo() {
-            if(last==null||moving)return;
-            try{string src=last.Source;Moves.Undo(last);last=null;LoadFiles(src);SetStatus("已復原："+Path.GetFileName(src));}
-            catch(Exception ex){Fail("無法復原："+ex.Message);}finally{UpdateSelected();}
+            if(last.Count==0||moving)return;
+            moving=true;UpdateSelected();int done=0;string restored=null;var errors=new List<string>();
+            for(int i=last.Count-1;i>=0;i--){
+                var record=last[i];
+                try{Moves.Undo(record);restored=record.Source;last.RemoveAt(i);done++;}
+                catch(Exception ex){errors.Add(Path.GetFileName(record.Source)+": "+ex.Message);}
+            }
+            moving=false;LoadFiles(restored);SetStatus(String.Format(L.T("s091"),done));
+            if(errors.Count>0)Fail(L.T("s092")+String.Join("\n",errors));UpdateSelected();
         }
         protected override bool ProcessCmdKey(ref Message msg,Keys keyData) {
+            if(!moving && keyData==(Keys.Control|Keys.A)){foreach(ListViewItem row in files.Items)row.Selected=true;return true;}
             int index=-1;if((keyData&Keys.Modifiers)==Keys.None){Keys k=keyData&Keys.KeyCode;if(k>=Keys.D1&&k<=Keys.D9)index=(int)k-(int)Keys.D1;else if(k>=Keys.NumPad1&&k<=Keys.NumPad9)index=(int)k-(int)Keys.NumPad1;}
             if(index>=0&&index<destinations.Paths.Count){if((msg.LParam.ToInt64()&(1L<<30))==0)MoveSelected(destinations.Paths[index],null);return true;}
             return base.ProcessCmdKey(ref msg,keyData);
         }
         protected override bool ShowWithoutActivation { get { return testMode; } }
+        public void TestChangeSource(string folder){ChangeSource(folder);}
+        public string TestSource {get{return desktop;}}
+        public void TestSelectAll(){var k=Keys.Control|Keys.A;var m=Message.Create(Handle,0x100,(IntPtr)(int)Keys.A,IntPtr.Zero);ProcessCmdKey(ref m,k);}
+        public void TestSelectIndices(params int[] indices){foreach(ListViewItem row in files.Items)row.Selected=false;foreach(int i in indices)files.Items[i].Selected=true;}
+        public void TestConfirmDelete(bool yes){testConfirmDelete=yes;}
+        public bool TestIconVisible{get{return typeIcon.Image!=null;}} public string TestStatus{get{return status.Text;}}
+        public int TestSelectedCount {get{return SelectedPaths.Length;}}
+        public void TestOpen(){OpenSelected();} public int TestOpenedCount {get{return testOpened.Count;}}
         public int TestCount {get{return files.Items.Count;}}
         public string TestSelected {get{return SelectedPath;}}
         public int TestDestCount {get{return destinations.Paths.Count;}}
@@ -503,10 +723,10 @@ files.SelectedIndexChanged+=delegate{UpdateSelected();};
     static class Program {
         static void Assert(bool b,string s){if(!b)throw new Exception(s);}
         [STAThread] static int Main(string[] args) {
-            Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-            if(args.Length==2&&(args[0]=="--self-test"||args[0]=="--self-test-no-recycle"))return Test(args[1],args[0]=="--self-test");
+            Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);L.Init();
+            if(args.Length==2&&(args[0]=="--self-test"||args[0]=="--self-test-no-recycle")){string path=Path.GetFullPath(args[1]);if(!Directory.Exists(path)||Directory.EnumerateFileSystemEntries(path).Any()||(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)return 2;return Test(path,args[0]=="--self-test");}
             bool first;using(var mutex=new System.Threading.Mutex(true,@"Local\DottySort.Window.v1",out first)){
-                if(!first){MessageBox.Show("QuickFiling 已開啟。","QuickFiling");return 0;}
+                if(!first){MessageBox.Show(L.T("s093"),"QuickFiling");return 0;}
                 string desktop=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                 string config=ResolveConfig(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
                 try{Application.Run(new SortForm(desktop,config,false));}catch(Exception ex){MessageBox.Show(ex.Message,"QuickFiling");return 1;}
@@ -526,6 +746,7 @@ files.SelectedIndexChanged+=delegate{UpdateSelected();};
         static int Test(string root,bool testRecycle) {
             string report=Path.Combine(root,"result.txt");
             try{
+                Assert(L.Validate(),"Nine language resource coverage and placeholders");L.Init("zh-TW");
 string fakeLocal=Path.Combine(root,"fake-local");
                 string legacy=Path.Combine(fakeLocal,"DottySort","destinations.txt");
                 Directory.CreateDirectory(Path.GetDirectoryName(legacy));File.WriteAllText(legacy,"fake-destination");
@@ -556,6 +777,26 @@ string fakeLocal=Path.Combine(root,"fake-local");
                     Assert(f.TestHotkey(2,true)&&f.TestCount==1,"Repeated hotkey ignored"); Assert(f.TestHotkey(2,false)&&f.TestCount==0&&File.Exists(Path.Combine(d2,Path.GetFileName(c))),"Numeric hotkey moves"); f.TestUndo(); Assert(f.TestCount==1&&Moves.SamePath(f.TestSelected,c),"Undo hotkey move"); using(var bitmap=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(bitmap,new Rectangle(0,0,f.Width,f.Height));bitmap.Save(Path.Combine(root,"preview.png"),System.Drawing.Imaging.ImageFormat.Png);}
                     f.Close();
                 }
+                string source2=Path.Combine(root,"新來源"); Directory.CreateDirectory(source2);
+                string b1=Path.Combine(source2,"1.docx"),b2=Path.Combine(source2,"2.xlsx");File.WriteAllText(b1,"one");File.WriteAllText(b2,"two");
+                using(var batch=new SortForm(desk,cfg,true)){
+                    batch.ShowInTaskbar=false;batch.Location=new Point(-20000,-20000);batch.Opacity=0;batch.Show();Application.DoEvents();
+                    batch.TestChangeSource(source2);Assert(Moves.SamePath(batch.TestSource,source2)&&batch.TestCount==2,"Source change");
+                    batch.TestSelectAll();Assert(batch.TestSelectedCount==2&&batch.TestIconVisible,"Ctrl+A multi selection and icon");
+                    batch.TestDelete();Assert(batch.TestCount==2&&File.Exists(b1)&&File.Exists(b2),"Multi Delete cancellation");
+                    batch.TestOpen();Assert(batch.TestOpenedCount==2,"Open dispatch all selected");
+                    batch.TestClick(d1,Choice.Cancel);Assert(batch.TestCount==0&&File.Exists(Path.Combine(d1,"1.docx"))&&File.Exists(Path.Combine(d1,"2.xlsx")),"Batch move");
+                    batch.TestUndo();Assert(batch.TestCount==2&&File.Exists(b1)&&File.Exists(b2),"Batch Undo");
+                    batch.TestSelectIndices(0);Assert(batch.TestIconVisible,"Single file icon");
+                    using(var bitmap=new Bitmap(batch.Width,batch.Height)){batch.DrawToBitmap(bitmap,new Rectangle(0,0,batch.Width,batch.Height));bitmap.Save(Path.Combine(root,"source-preview.png"),System.Drawing.Imaging.ImageFormat.Png);}
+                    batch.TestSelectAll(); string first=Moves.Files(source2)[0],second=Moves.Files(source2)[1];string conflict=Path.Combine(d1,Path.GetFileName(second));File.WriteAllText(conflict,"existing");
+                    batch.TestClick(d1,Choice.Cancel);Assert(batch.TestCount==1&&File.Exists(second)&&!File.Exists(first)&&File.ReadAllText(conflict)=="existing","Partial batch cancel preserves remaining files");
+                    batch.TestUndo();Assert(batch.TestCount==2&&File.Exists(first)&&File.Exists(second),"Undo partial batch");
+                    if(testRecycle){batch.TestSelectAll();batch.TestConfirmDelete(true);batch.TestDelete();Assert(batch.TestCount==0&&!File.Exists(first)&&!File.Exists(second),"Confirmed multi-file Recycle Bin: "+batch.TestStatus);}
+                    batch.Close();
+                }
+                using(var reopened=new SortForm(desk,cfg,true)){Assert(Moves.SamePath(reopened.TestSource,source2),"Remember source");reopened.TestChangeSource(desk);}
+                foreach(string language in L.Supported){L.Init(language);using(var preview=new SortForm(desk,cfg,true)){preview.ShowInTaskbar=false;preview.Location=new Point(-20000,-20000);preview.Opacity=0;preview.Size=preview.MinimumSize;preview.Show();Application.DoEvents();using(var bmp=new Bitmap(preview.Width,preview.Height)){preview.DrawToBitmap(bmp,new Rectangle(0,0,preview.Width,preview.Height));bmp.Save(Path.Combine(root,"lang-"+language+".png"),System.Drawing.Imaging.ImageFormat.Png);}preview.Close();}}L.Init("zh-TW");
                 var ds=new Destinations(cfg);Assert(ds.Paths.Count==2,"Saved destinations loaded");ds.ReplaceList(ds.Paths.AsEnumerable().Reverse().ToArray());Assert(Moves.SamePath(new Destinations(cfg).Paths[0],d2),"Reorder persisted");
                 string target=Path.Combine(d1,Path.GetFileName(c));File.WriteAllText(target,"existing");
                 File.SetLastWriteTime(c,new DateTime(2026,12,28,10,12,34));
@@ -578,7 +819,7 @@ string fakeLocal=Path.Combine(root,"fake-local");
                 if(testRecycle){string recycleTest=Path.Combine(desk,"quickfiling-recycle-selftest-"+Guid.NewGuid().ToString("N")+".txt");
                 File.WriteAllText(recycleTest,"synthetic recycle test");
                 Assert(Recycler.Recycle(recycleTest,IntPtr.Zero)&&!File.Exists(recycleTest),"Verified Shell returned Recycle Bin item");}
-                File.WriteAllText(report,(testRecycle?"PASS: verified Windows Recycle Bin item; ":"PASS: Recycle test not repeated; ")+"name migration and destination settings preservation, modified-time descending, source and destination collision metadata, pasted path (spaces, Chinese, quotes), invalid path safeguards, file filters, initial empty buttons, Browse adds and moves, next-file selection, persistence, duplicate path, reorder, numeric hotkey and repeat guard, cancel/keep both/replace, Undo, overwrite safeguards, Unicode, WinForms rendering.",Encoding.UTF8);return 0;
+                File.WriteAllText(report,(testRecycle?"PASS: verified Windows Recycle Bin item; ":"PASS: Recycle test not repeated; ")+"name migration and destination settings preservation, modified-time descending, source and destination collision metadata, pasted path (spaces, Chinese, quotes), invalid path safeguards, file filters, initial empty buttons, Browse adds and moves, next-file selection, persistence, duplicate path, reorder, numeric hotkey and repeat guard, cancel/keep both/replace, Undo, overwrite safeguards, Unicode, nine language resources and layout renders, source change and persistence, Ctrl+A, batch move/Undo, partial cancellation, batch delete confirmation, Open dispatch, file icons, WinForms rendering.",Encoding.UTF8);return 0;
             }catch(Exception ex){File.WriteAllText(report,"FAIL: "+ex,Encoding.UTF8);return 1;}
         }
     }

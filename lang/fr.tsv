@@ -1,0 +1,94 @@
+s000	Aucun nom disponible.
+s001	Le fichier source est absent, illisible ou n’est plus un fichier ordinaire.
+s002	Le dossier de destination n’existe plus.
+s003	La source et la destination doivent être différentes.
+s004	Un dossier ou lien ne peut pas être remplacé. Conservez les deux.
+s005	Échec de la vérification du déplacement. Vérifiez les deux emplacements.
+s006	\nSauvegarde du fichier précédent :\n
+s007	Un fichier de même nom existe à la source. Résolvez le conflit avant d’annuler.
+s008	Le fichier de destination est introuvable.
+s009	Le fichier de destination a changé. Annulation interrompue par sécurité.
+s010	La sauvegarde précédente manque. Annulation complète impossible.
+s011	Échec de la vérification de l’annulation. Vérifiez les deux emplacements.
+s012	Impossible de restaurer la sauvegarde précédente :\n
+s013	Sauvegarde précédente conservée à : 
+s014	Seuls les fichiers ordinaires sélectionnés peuvent aller à la corbeille.
+s015	La corbeille est prise en charge uniquement sur les disques locaux fixes.
+s016	Windows n’a pas confirmé la mise à la corbeille. Fichier conservé.
+s017	Windows n’a pas confirmé l’élément recyclé. Vérifiez la corbeille.
+s018	Fichier en double
+s019	Un fichier de même nom existe
+s020	Fichier source
+s021	Destination (fichier existant)
+s022	Remplacer
+s023	Conserver les deux
+s024	Annuler
+s025	Modifié : 
+s026	\nTaille : sans objet (dossier)
+s027	Modifié : indisponible\nTaille : indisponible
+s028	\nTaille : 
+s029	Choisir le dossier source
+s030	Choisir le dossier de destination
+s031	Collez le chemin source complet pour le changer et le mémoriser.
+s032	Collez un chemin pour déplacer la sélection et mémoriser le bouton.
+s033	Collez un chemin pour mémoriser le bouton de destination.
+s034	Chemin complet
+s035	Parcourir...
+s036	Changer la source
+s037	Choisir et déplacer
+s038	OK
+s039	Saisissez le chemin absolu d’un dossier existant.
+s040	Gérer les destinations
+s041	Monter
+s042	Descendre
+s043	Retirer le bouton
+s044	Enregistrer
+s045	Bureau
+s046	Changer source...
+s047	Fichiers à classer
+s048	Nom
+s049	Taille
+s050	Ouvrir
+s051	Passer
+s052	Supprimer
+s053	Envoyer à la corbeille Windows
+s054	Annuler
+s055	Aucune destination enregistrée.\nParcourez pour déplacer la sélection et ajouter un bouton.
+s056	Parcourir...
+s057	Gérer les boutons
+s058	Actualiser
+s059	Dossier source actualisé.
+s060	Boutons de destination ou 1–9 : déplacer la sélection.
+s061	Sauvegarde conservée
+s062	Source : 
+s063	Dossier source absent ou illisible.
+s064	Source modifiée : 
+s065	Impossible de lire la source : 
+s066	{0} fichiers, {1} sélectionnés
+s067	Sans extension
+s068	Modifié : 
+s069	Informations indisponibles.
+s070	{0} fichiers sélectionnés
+s071	Taille totale : 
+s072	Aucun fichier sélectionné
+s073	Aucun fichier admissible. Actualisez.
+s074	Fichier absent ou illisible.
+s075	Ce fichier peut exécuter un programme ou modifier le système. Ouvrir ?\n
+s076	Ouvrir le fichier
+s077	Impossible d’ouvrir : 
+s078	Ignoré. Les fichiers restent à la source.
+s079	La source ne peut pas être la destination.
+s080	Le dossier de destination n’existe pas.
+s081	Destination mémorisée : 
+s082	Le fichier n’est pas dans le dossier source actuel.
+s083	Déplacements restants annulés.
+s084	Déplacement incomplet : 
+s085	{0} fichiers déplacés
+s086	Envoyer les {0} fichiers sélectionnés à la corbeille ?
+s087	Confirmer la suppression
+s088	Suppressions restantes annulées. Les fichiers non traités sont conservés.
+s089	Suppression incomplète : 
+s090	{0} fichiers envoyés à la corbeille
+s091	{0} fichiers restaurés
+s092	Certains fichiers n’ont pas pu être restaurés. Réessayez les autres :\n
+s093	QuickFiling est déjà ouvert.

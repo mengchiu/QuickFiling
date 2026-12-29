@@ -1,4 +1,5 @@
 destinations.txt
+source.txt
 build-*/
 test-*/
 *.tmp
